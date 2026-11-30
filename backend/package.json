@@ -1,6 +1,6 @@
 {
   "name": "smart-screen-backend",
-  "version": "1.5.0-m0",
+  "version": "1.5.0-m1",
   "description": "Express API for the Smart Enterprise information display",
   "type": "commonjs",
   "engines": {

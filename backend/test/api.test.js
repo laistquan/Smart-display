@@ -130,3 +130,119 @@ test('weather and metro expose explicit demo flags', async () => {
   assert.equal(metro.demo, true);
   assert.ok(Array.isArray(metro.lines));
 });
+
+test('default display resolves the classic three-zone layout', async () => {
+  const response = await fetch(`${baseUrl}/api/display`);
+  assert.equal(response.status, 200);
+  const body = await response.json();
+
+  assert.equal(body.device.key, 'lobby-main');
+  assert.equal(body.layout.name, 'classic');
+  assert.equal(body.layout.columns, 3);
+  assert.equal(body.layout.rows, 2);
+  assert.equal(body.layout.zones.length, 3);
+
+  const service = body.layout.zones.find((zone) => zone.kind === 'service');
+  assert.ok(service);
+  assert.equal(service.playlist, null);
+
+  const culture = body.layout.zones.find((zone) => zone.key === 'culture');
+  assert.ok(culture);
+  assert.ok(Array.isArray(culture.playlist.items));
+});
+
+test('a device can use a different layout and an ordered mixed playlist', async () => {
+  const contentResponse = await upload('/api/content', PNG_1X1, 'branch-wall.png', 'image/png', {
+    title: 'Branch wall'
+  });
+  assert.equal(contentResponse.status, 201);
+  const content = await contentResponse.json();
+
+  const adResponse = await upload('/api/ad', PNG_1X1, 'branch-ad.png', 'image/png', {
+    title: 'Branch ad'
+  });
+  assert.equal(adResponse.status, 201);
+  const ad = await adResponse.json();
+
+  const createResponse = await fetch(`${baseUrl}/api/devices`, {
+    method: 'POST',
+    headers: { Authorization: auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      key: 'branch-paris',
+      name: 'Paris Branch',
+      location: 'Level 2',
+      layoutId: 2
+    })
+  });
+  assert.equal(createResponse.status, 201);
+  const device = await createResponse.json();
+  assert.equal(device.layoutName, 'split-2');
+
+  const playlistResponse = await fetch(`${baseUrl}/api/zones/4/playlist`, {
+    method: 'PUT',
+    headers: { Authorization: auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      items: [
+        { contentId: content.id, durationSeconds: 7 },
+        { adId: ad.id, durationSeconds: 9 }
+      ]
+    })
+  });
+  assert.equal(playlistResponse.status, 200);
+  const playlist = await playlistResponse.json();
+  assert.equal(playlist.items.length, 2);
+  assert.equal(playlist.items[0].title, 'Branch wall');
+  assert.equal(playlist.items[1].source, 'ad');
+
+  const config = await (await fetch(`${baseUrl}/api/display/branch-paris`)).json();
+  assert.equal(config.layout.zones.length, 2);
+  assert.equal(config.layout.zones[0].playlist.items.length, 2);
+  assert.equal(config.layout.zones[0].playlist.items[1].durationSeconds, 9);
+
+  const updateResponse = await fetch(`${baseUrl}/api/devices/${device.id}`, {
+    method: 'PUT',
+    headers: { Authorization: auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ layoutId: 3, name: 'Paris Branch Screen' })
+  });
+  assert.equal(updateResponse.status, 200);
+  const updated = await updateResponse.json();
+  assert.equal(updated.layoutName, 'grid-4');
+
+  const defaultDelete = await fetch(`${baseUrl}/api/devices/1`, {
+    method: 'DELETE',
+    headers: { Authorization: auth }
+  });
+  assert.equal(defaultDelete.status, 400);
+
+  const deleteResponse = await fetch(`${baseUrl}/api/devices/${device.id}`, {
+    method: 'DELETE',
+    headers: { Authorization: auth }
+  });
+  assert.equal(deleteResponse.status, 200);
+
+  const missing = await fetch(`${baseUrl}/api/display/branch-paris`);
+  assert.equal(missing.status, 404);
+});
+
+test('service zones and invalid media references are rejected', async () => {
+  const serviceZone = await fetch(`${baseUrl}/api/zones/2/playlist`, {
+    method: 'PUT',
+    headers: { Authorization: auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items: [] })
+  });
+  assert.equal(serviceZone.status, 400);
+
+  const bothRefs = await fetch(`${baseUrl}/api/zones/4/playlist`, {
+    method: 'PUT',
+    headers: { Authorization: auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items: [{ contentId: 1, adId: 1 }] })
+  });
+  assert.equal(bothRefs.status, 400);
+
+  const missingMedia = await fetch(`${baseUrl}/api/zones/4/playlist`, {
+    method: 'PUT',
+    headers: { Authorization: auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items: [{ contentId: 999999 }] })
+  });
+  assert.equal(missingMedia.status, 400);
+});

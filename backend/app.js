@@ -55,6 +55,10 @@ app.get('/api/auth-check', adminAuth, (req, res) => {
 app.use('/api/content', require('./routes/content'));
 app.use('/api/ad', require('./routes/ad'));
 app.use('/api/data', require('./routes/data'));
+app.use('/api/display', require('./routes/display'));
+app.use('/api/devices', require('./routes/devices'));
+app.use('/api/layouts', require('./routes/layouts'));
+app.use('/api/zones', require('./routes/zones'));
 
 app.use(notFound);
 app.use(errorHandler);

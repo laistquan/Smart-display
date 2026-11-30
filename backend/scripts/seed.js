@@ -80,9 +80,49 @@ function seedAds() {
   console.log(`[seed] inserted ${adDemos.length} ad demo item(s).`);
 }
 
+function seedClassicPlaylists() {
+  const culturePlaylist = db
+    .prepare(
+      `SELECT p.id FROM playlists p JOIN zones z ON z.id = p.zone_id
+       WHERE z.zone_key = 'culture'`
+    )
+    .get();
+  const adPlaylist = db
+    .prepare(
+      `SELECT p.id FROM playlists p JOIN zones z ON z.id = p.zone_id
+       WHERE z.zone_key = 'ads'`
+    )
+    .get();
+
+  if (culturePlaylist) {
+    const count = db
+      .prepare('SELECT COUNT(*) AS count FROM playlist_items WHERE playlist_id = ?')
+      .get(culturePlaylist.id).count;
+    if (count === 0) {
+      db.prepare(
+        `INSERT INTO playlist_items (playlist_id, content_id, duration_seconds, sort_order)
+         SELECT ?, id, 6, sort_order FROM content WHERE screen_type = 'culture' ORDER BY sort_order, id`
+      ).run(culturePlaylist.id);
+    }
+  }
+
+  if (adPlaylist) {
+    const count = db
+      .prepare('SELECT COUNT(*) AS count FROM playlist_items WHERE playlist_id = ?')
+      .get(adPlaylist.id).count;
+    if (count === 0) {
+      db.prepare(
+        `INSERT INTO playlist_items (playlist_id, ad_id, duration_seconds, sort_order)
+         SELECT ?, id, 8, sort_order FROM ad ORDER BY sort_order, id`
+      ).run(adPlaylist.id);
+    }
+  }
+}
+
 try {
   seedCulture();
   seedAds();
+  seedClassicPlaylists();
   console.log('[seed] done.');
 } finally {
   db.close();

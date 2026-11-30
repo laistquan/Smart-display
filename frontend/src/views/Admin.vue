@@ -4,9 +4,9 @@
       <div class="header-content">
         <div>
           <h1>Admin Dashboard</h1>
-          <p>Manage culture media and advertisements. The display refreshes within 60 seconds.</p>
+          <p>Manage media, displays and per-zone playlists. Players refresh within 60 seconds.</p>
         </div>
-        <button @click="handleLogout" class="btn-logout">Logout</button>
+        <button class="btn-logout" @click="handleLogout">Logout</button>
       </div>
     </header>
 
@@ -17,10 +17,13 @@
 
     <div class="tabs">
       <button :class="['tab-btn', { active: currentTab === 'content' }]" @click="currentTab = 'content'">
-        Content Management
+        Content Library
       </button>
       <button :class="['tab-btn', { active: currentTab === 'ad' }]" @click="currentTab = 'ad'">
-        Ad Management
+        Ad Library
+      </button>
+      <button :class="['tab-btn', { active: currentTab === 'display' }]" @click="currentTab = 'display'">
+        Displays
       </button>
     </div>
 
@@ -41,11 +44,11 @@
           />
         </div>
         <button class="btn-primary" :disabled="isUploadingContent" @click="uploadContent">
-          {{ isUploadingContent ? 'Uploading…' : 'Upload Culture Media' }}
+          {{ isUploadingContent ? 'Uploading…' : 'Upload Media' }}
         </button>
         <p class="form-hint">
-          Images display for 6 seconds; videos play to the end. JPG, PNG, GIF or MP4 accepted.
-          Per-zone assignment arrives with the split-screen release.
+          Images display for their per-zone duration; videos play to the end. JPG, PNG, GIF or MP4
+          accepted. Assign media to zones in the Displays tab.
         </p>
       </div>
 
@@ -56,7 +59,6 @@
               <th>ID</th>
               <th>Title</th>
               <th>Type</th>
-              <th>Screen</th>
               <th>Original file</th>
               <th>Actions</th>
             </tr>
@@ -66,14 +68,13 @@
               <td>{{ c.id }}</td>
               <td>{{ c.title }}</td>
               <td>{{ formatType(c.type) }}</td>
-              <td>{{ formatScreen(c.screen_type) }}</td>
               <td class="filename" :title="c.original_name || c.file_path">
                 {{ c.original_name || c.file_path }}
               </td>
               <td><button class="btn-danger" @click="deleteContent(c.id)">Delete</button></td>
             </tr>
             <tr v-if="contents.length === 0">
-              <td colspan="6" class="empty-state">No content available.</td>
+              <td colspan="5" class="empty-state">No content available.</td>
             </tr>
           </tbody>
         </table>
@@ -100,7 +101,7 @@
           {{ isUploadingAd ? 'Uploading…' : 'Upload Ad' }}
         </button>
         <p class="form-hint">
-          Images only. Each ad is shown for 8 seconds in the advertisement zone.
+          Images only. Ads can be assigned to any media zone in the Displays tab.
         </p>
       </div>
 
@@ -130,11 +131,169 @@
         </table>
       </div>
     </section>
+
+    <section v-if="currentTab === 'display'" class="module-section">
+      <div class="form-card device-form">
+        <div class="form-group">
+          <label for="device-key">Device key</label>
+          <input id="device-key" v-model="deviceForm.key" placeholder="e.g. branch-paris" />
+        </div>
+        <div class="form-group">
+          <label for="device-name">Display name</label>
+          <input id="device-name" v-model="deviceForm.name" placeholder="e.g. Paris Branch" />
+        </div>
+        <div class="form-group">
+          <label for="device-location">Location</label>
+          <input id="device-location" v-model="deviceForm.location" placeholder="e.g. Level 2" />
+        </div>
+        <div class="form-group">
+          <label for="device-layout">Layout</label>
+          <select id="device-layout" v-model.number="deviceForm.layoutId">
+            <option v-for="layout in layouts" :key="layout.id" :value="layout.id">
+              {{ layout.name }} ({{ layout.columns }}×{{ layout.rows }})
+            </option>
+          </select>
+        </div>
+        <button class="btn-primary" :disabled="isCreatingDevice" @click="createDevice">
+          {{ isCreatingDevice ? 'Creating…' : 'Add Display' }}
+        </button>
+        <p class="form-hint">
+          Each display has its own URL. Open <code>/display?device=KEY</code> on that screen.
+        </p>
+      </div>
+
+      <div v-if="devices.length" class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Display</th>
+              <th>Key</th>
+              <th>Location</th>
+              <th>Layout</th>
+              <th>Player URL</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="device in devices" :key="device.id">
+              <td>{{ device.name }}</td>
+              <td><code>{{ device.key }}</code></td>
+              <td>{{ device.location || '—' }}</td>
+              <td>
+                <select
+                  class="inline-select"
+                  :value="device.layoutId"
+                  @change="updateDeviceLayout(device, $event)"
+                >
+                  <option v-for="layout in layouts" :key="layout.id" :value="layout.id">
+                    {{ layout.name }}
+                  </option>
+                </select>
+              </td>
+              <td>
+                <a :href="displayUrl(device)" target="_blank" rel="noopener">Open player</a>
+              </td>
+              <td>
+                <button
+                  class="btn-danger"
+                  :disabled="device.key === 'lobby-main'"
+                  :title="device.key === 'lobby-main' ? 'The default display cannot be deleted.' : ''"
+                  @click="deleteDevice(device)"
+                >
+                  Delete
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div v-if="selectedDevice" class="zone-editor">
+        <div class="zone-editor-header">
+          <div>
+            <h2>{{ selectedDevice.name }} · {{ selectedLayout?.name }}</h2>
+            <p>
+              Edit the playlist of each media zone. Service zones render weather, metro and clock
+              automatically.
+            </p>
+          </div>
+          <select v-model.number="selectedDeviceId" class="inline-select" @change="syncZoneDrafts">
+            <option v-for="device in devices" :key="device.id" :value="device.id">
+              {{ device.name }} ({{ device.key }})
+            </option>
+          </select>
+        </div>
+
+        <p v-if="mediaZones.length === 0" class="empty-state">
+          This layout has no media zones. Pick another layout for the device.
+        </p>
+
+        <div v-for="zone in mediaZones" :key="zone.id" class="zone-card">
+          <div class="zone-card-header">
+            <div>
+              <h3>{{ zone.name }}</h3>
+              <span class="zone-meta">
+                {{ zone.key }} · grid {{ zone.grid.columnStart }}/{{ zone.grid.columnEnd }} ×
+                {{ zone.grid.rowStart }}/{{ zone.grid.rowEnd }}
+              </span>
+            </div>
+            <button
+              class="btn-primary small"
+              :disabled="savingZone === zone.id"
+              @click="saveZone(zone.id)"
+            >
+              {{ savingZone === zone.id ? 'Saving…' : 'Save zone' }}
+            </button>
+          </div>
+
+          <ul v-if="(zoneDrafts[zone.id] || []).length" class="playlist-list">
+            <li v-for="(item, itemIndex) in zoneDrafts[zone.id]" :key="`${zone.id}-${itemIndex}`">
+              <span class="order">{{ itemIndex + 1 }}</span>
+              <span class="media-meta">
+                <strong>{{ item.title || 'Untitled' }}</strong>
+                <em>{{ formatType(item.type) }}{{ item.source === 'ad' ? ' · Ad' : '' }}</em>
+              </span>
+              <label class="duration-field">
+                <span>seconds</span>
+                <input v-model.number="item.durationSeconds" type="number" min="3" max="300" />
+              </label>
+              <div class="item-actions">
+                <button :disabled="itemIndex === 0" @click="moveItem(zone.id, itemIndex, -1)">↑</button>
+                <button
+                  :disabled="itemIndex === zoneDrafts[zone.id].length - 1"
+                  @click="moveItem(zone.id, itemIndex, 1)"
+                >
+                  ↓
+                </button>
+                <button class="btn-danger" @click="removeItem(zone.id, itemIndex)">Remove</button>
+              </div>
+            </li>
+          </ul>
+          <p v-else class="empty-state small">This zone is empty. Add media below.</p>
+
+          <div class="zone-add">
+            <select v-model="addSelection[zone.id]" @change="addItem(zone.id)">
+              <option value="">Add media to this zone…</option>
+              <optgroup label="Content">
+                <option v-for="c in contents" :key="`c-${c.id}`" :value="`content:${c.id}`">
+                  {{ c.title || 'Untitled' }} ({{ formatType(c.type) }})
+                </option>
+              </optgroup>
+              <optgroup v-if="ads.length" label="Advertisements">
+                <option v-for="a in ads" :key="`a-${a.id}`" :value="`ad:${a.id}`">
+                  {{ a.title || 'Untitled ad' }} (Ad)
+                </option>
+              </optgroup>
+            </select>
+          </div>
+        </div>
+      </div>
+    </section>
   </div>
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import api from '../api';
 
@@ -143,14 +302,34 @@ const router = useRouter();
 const currentTab = ref('content');
 const contents = ref([]);
 const ads = ref([]);
+const devices = ref([]);
+const layouts = ref([]);
 const contentForm = ref({ title: '', file: null });
 const adForm = ref({ title: '', file: null });
+const deviceForm = ref({ key: '', name: '', location: '', layoutId: null });
 const contentFileRef = ref(null);
 const adFileRef = ref(null);
 const notice = ref(null);
 
 const isUploadingContent = ref(false);
 const isUploadingAd = ref(false);
+const isCreatingDevice = ref(false);
+const savingZone = ref(null);
+const selectedDeviceId = ref(null);
+const zoneDrafts = ref({});
+const addSelection = reactive({});
+
+const selectedDevice = computed(
+  () => devices.value.find((device) => device.id === selectedDeviceId.value) || null
+);
+
+const selectedLayout = computed(
+  () => layouts.value.find((layout) => layout.id === selectedDevice.value?.layoutId) || null
+);
+
+const mediaZones = computed(
+  () => (selectedLayout.value?.zones || []).filter((zone) => zone.kind === 'media')
+);
 
 function setNotice(type, text) {
   notice.value = { type, text };
@@ -168,8 +347,8 @@ function formatType(value) {
   return value === 'video' ? 'Video' : 'Image';
 }
 
-function formatScreen(value) {
-  return value === 'service' ? 'Service (legacy)' : 'Culture';
+function displayUrl(device) {
+  return `${window.location.origin}/display?device=${encodeURIComponent(device.key)}`;
 }
 
 const handleLogout = () => {
@@ -178,7 +357,7 @@ const handleLogout = () => {
   router.push('/login');
 };
 
-const fetchContents = async () => {
+async function fetchContents() {
   try {
     const res = await api.getContent();
     contents.value = Array.isArray(res.data) ? res.data : [];
@@ -186,9 +365,9 @@ const fetchContents = async () => {
     console.error('Failed to fetch contents:', error);
     setNotice('error', `Could not load content: ${errorMessage(error)}`);
   }
-};
+}
 
-const fetchAds = async () => {
+async function fetchAds() {
   try {
     const res = await api.getAds();
     ads.value = Array.isArray(res.data) ? res.data : [];
@@ -196,15 +375,53 @@ const fetchAds = async () => {
     console.error('Failed to fetch ads:', error);
     setNotice('error', `Could not load advertisements: ${errorMessage(error)}`);
   }
-};
+}
 
-const handleContentFile = (e) => {
-  contentForm.value.file = e.target.files?.[0] || null;
-};
+async function fetchDisplays() {
+  try {
+    const [deviceResponse, layoutResponse] = await Promise.all([api.getDevices(), api.getLayouts()]);
+    devices.value = Array.isArray(deviceResponse.data) ? deviceResponse.data : [];
+    layouts.value = Array.isArray(layoutResponse.data) ? layoutResponse.data : [];
 
-const handleAdFile = (e) => {
-  adForm.value.file = e.target.files?.[0] || null;
-};
+    if (!selectedDeviceId.value || !devices.value.some((d) => d.id === selectedDeviceId.value)) {
+      selectedDeviceId.value = devices.value[0]?.id ?? null;
+    }
+    if (!deviceForm.value.layoutId) {
+      deviceForm.value.layoutId = layouts.value[0]?.id ?? null;
+    }
+    syncZoneDrafts();
+  } catch (error) {
+    console.error('Failed to fetch displays:', error);
+    setNotice('error', `Could not load displays: ${errorMessage(error)}`);
+  }
+}
+
+function mapItems(items) {
+  return (items || []).map((item) => ({
+    contentId: item.contentId,
+    adId: item.adId,
+    title: item.title,
+    type: item.type,
+    source: item.source,
+    durationSeconds: item.durationSeconds
+  }));
+}
+
+function syncZoneDrafts() {
+  const nextDrafts = {};
+  for (const zone of mediaZones.value) {
+    nextDrafts[zone.id] = mapItems(zone.playlist?.items);
+  }
+  zoneDrafts.value = nextDrafts;
+}
+
+function handleContentFile(event) {
+  contentForm.value.file = event.target.files?.[0] || null;
+}
+
+function handleAdFile(event) {
+  adForm.value.file = event.target.files?.[0] || null;
+}
 
 function validateFile(file, kind) {
   if (!file) return 'Please select a file.';
@@ -225,7 +442,7 @@ function validateFile(file, kind) {
   return null;
 }
 
-const uploadContent = async () => {
+async function uploadContent() {
   const validationError = validateFile(contentForm.value.file, 'content');
   if (validationError) {
     setNotice('error', validationError);
@@ -233,15 +450,15 @@ const uploadContent = async () => {
   }
 
   isUploadingContent.value = true;
-  const fd = new FormData();
-  fd.append('title', contentForm.value.title.trim() || 'Untitled');
-  fd.append('file', contentForm.value.file);
+  const formData = new FormData();
+  formData.append('title', contentForm.value.title.trim() || 'Untitled');
+  formData.append('file', contentForm.value.file);
 
   try {
-    await api.uploadContent(fd);
+    await api.uploadContent(formData);
     contentForm.value = { title: '', file: null };
     if (contentFileRef.value) contentFileRef.value.value = '';
-    setNotice('success', 'Content uploaded. The display picks it up within 60 seconds.');
+    setNotice('success', 'Media uploaded. Assign it to a zone in the Displays tab.');
     await fetchContents();
   } catch (error) {
     console.error('Upload content error:', error);
@@ -249,9 +466,9 @@ const uploadContent = async () => {
   } finally {
     isUploadingContent.value = false;
   }
-};
+}
 
-const uploadAd = async () => {
+async function uploadAd() {
   const validationError = validateFile(adForm.value.file, 'ad');
   if (validationError) {
     setNotice('error', validationError);
@@ -259,15 +476,15 @@ const uploadAd = async () => {
   }
 
   isUploadingAd.value = true;
-  const fd = new FormData();
-  fd.append('title', adForm.value.title.trim() || 'Untitled Ad');
-  fd.append('file', adForm.value.file);
+  const formData = new FormData();
+  formData.append('title', adForm.value.title.trim() || 'Untitled Ad');
+  formData.append('file', adForm.value.file);
 
   try {
-    await api.uploadAd(fd);
+    await api.uploadAd(formData);
     adForm.value = { title: '', file: null };
     if (adFileRef.value) adFileRef.value.value = '';
-    setNotice('success', 'Advertisement uploaded. The display picks it up within 60 seconds.');
+    setNotice('success', 'Advertisement uploaded. Assign it to a zone in the Displays tab.');
     await fetchAds();
   } catch (error) {
     console.error('Upload ad error:', error);
@@ -275,72 +492,607 @@ const uploadAd = async () => {
   } finally {
     isUploadingAd.value = false;
   }
-};
+}
 
-const deleteContent = async (id) => {
+async function deleteContent(id) {
   if (!confirm('Are you sure you want to delete this content?')) return;
   try {
     await api.deleteContent(id);
     setNotice('success', 'Content deleted.');
     await fetchContents();
+    await fetchDisplays();
   } catch (error) {
     console.error('Delete error:', error);
     setNotice('error', `Delete failed: ${errorMessage(error)}`);
   }
-};
+}
 
-const deleteAd = async (id) => {
+async function deleteAd(id) {
   if (!confirm('Are you sure you want to delete this ad?')) return;
   try {
     await api.deleteAd(id);
     setNotice('success', 'Advertisement deleted.');
     await fetchAds();
+    await fetchDisplays();
   } catch (error) {
     console.error('Delete error:', error);
     setNotice('error', `Delete failed: ${errorMessage(error)}`);
   }
-};
+}
 
-onMounted(() => {
-  fetchContents();
-  fetchAds();
+async function createDevice() {
+  if (!deviceForm.value.key.trim() || !deviceForm.value.name.trim()) {
+    setNotice('error', 'Device key and display name are required.');
+    return;
+  }
+
+  isCreatingDevice.value = true;
+  try {
+    const response = await api.createDevice({
+      key: deviceForm.value.key.trim().toLowerCase(),
+      name: deviceForm.value.name.trim(),
+      location: deviceForm.value.location.trim(),
+      layoutId: deviceForm.value.layoutId
+    });
+    deviceForm.value = {
+      key: '',
+      name: '',
+      location: '',
+      layoutId: layouts.value[0]?.id ?? null
+    };
+    await fetchDisplays();
+    selectedDeviceId.value = response.data.id;
+    syncZoneDrafts();
+    setNotice('success', `Display "${response.data.key}" created.`);
+  } catch (error) {
+    console.error('Create device error:', error);
+    setNotice('error', `Could not create display: ${errorMessage(error)}`);
+  } finally {
+    isCreatingDevice.value = false;
+  }
+}
+
+async function updateDeviceLayout(device, event) {
+  const layoutId = Number(event.target.value);
+  try {
+    await api.updateDevice(device.id, { layoutId });
+    setNotice('success', `Layout updated for ${device.name}.`);
+    await fetchDisplays();
+  } catch (error) {
+    console.error('Update device error:', error);
+    setNotice('error', `Could not update display: ${errorMessage(error)}`);
+    event.target.value = device.layoutId;
+  }
+}
+
+async function deleteDevice(device) {
+  if (device.key === 'lobby-main') return;
+  if (!confirm(`Delete display "${device.name}" (${device.key})?`)) return;
+  try {
+    await api.deleteDevice(device.id);
+    setNotice('success', 'Display deleted.');
+    await fetchDisplays();
+  } catch (error) {
+    console.error('Delete device error:', error);
+    setNotice('error', `Could not delete display: ${errorMessage(error)}`);
+  }
+}
+
+function addItem(zoneId) {
+  const selection = addSelection[zoneId];
+  if (!selection) return;
+
+  const [source, rawId] = selection.split(':');
+  const id = Number(rawId);
+  const draft = zoneDrafts.value[zoneId] || [];
+  const duplicate = draft.some((item) =>
+    source === 'content' ? item.contentId === id : item.adId === id
+  );
+  if (duplicate) {
+    setNotice('error', 'That media item is already in this playlist.');
+    addSelection[zoneId] = '';
+    return;
+  }
+
+  if (source === 'content') {
+    const media = contents.value.find((item) => item.id === id);
+    if (!media) return;
+    draft.push({
+      contentId: id,
+      adId: null,
+      title: media.title,
+      type: media.type,
+      source: 'content',
+      durationSeconds: media.type === 'video' ? 6 : 6
+    });
+  } else {
+    const media = ads.value.find((item) => item.id === id);
+    if (!media) return;
+    draft.push({
+      contentId: null,
+      adId: id,
+      title: media.title,
+      type: 'image',
+      source: 'ad',
+      durationSeconds: 8
+    });
+  }
+
+  zoneDrafts.value[zoneId] = draft;
+  addSelection[zoneId] = '';
+}
+
+function moveItem(zoneId, index, direction) {
+  const draft = zoneDrafts.value[zoneId];
+  const target = index + direction;
+  if (!draft || target < 0 || target >= draft.length) return;
+  const [item] = draft.splice(index, 1);
+  draft.splice(target, 0, item);
+  zoneDrafts.value[zoneId] = draft;
+}
+
+function removeItem(zoneId, index) {
+  zoneDrafts.value[zoneId]?.splice(index, 1);
+  zoneDrafts.value[zoneId] = [...(zoneDrafts.value[zoneId] || [])];
+}
+
+async function saveZone(zoneId) {
+  const items = (zoneDrafts.value[zoneId] || []).map((item) => ({
+    contentId: item.contentId || null,
+    adId: item.adId || null,
+    durationSeconds: Number(item.durationSeconds)
+  }));
+
+  savingZone.value = zoneId;
+  try {
+    const response = await api.saveZonePlaylist(zoneId, items);
+    zoneDrafts.value[zoneId] = mapItems(response.data?.items);
+    setNotice('success', 'Zone playlist saved. Players update within 60 seconds.');
+  } catch (error) {
+    console.error('Save playlist error:', error);
+    setNotice('error', `Could not save playlist: ${errorMessage(error)}`);
+  } finally {
+    savingZone.value = null;
+  }
+}
+
+onMounted(async () => {
+  await Promise.all([fetchContents(), fetchAds()]);
+  await fetchDisplays();
 });
 </script>
 
 <style scoped>
-.admin-container { max-width: 1100px; margin: 0 auto; padding: 40px 20px; font-family: 'Inter', 'Segoe UI', sans-serif; color: #333; }
-.admin-header { margin-bottom: 30px; border-bottom: 2px solid #eaeaea; padding-bottom: 20px; }
-.header-content { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
-.admin-header h1 { font-size: 28px; font-weight: 600; color: #1a1f3a; margin: 0 0 8px 0; }
-.admin-header p { color: #555; margin: 0; }
-.btn-logout { background: #ef5350; color: #fff; border: none; padding: 10px 20px; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; transition: background 0.2s; }
-.btn-logout:hover { background: #e53935; }
+.admin-container {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 40px 20px 60px;
+  font-family: 'Inter', 'Segoe UI', sans-serif;
+  color: #333;
+}
 
-.notice { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 8px; margin-bottom: 20px; font-size: 14px; }
-.notice.error { background: #fdecea; color: #b71c1c; border: 1px solid #f5c6c0; }
-.notice.success { background: #e8f5e9; color: #1b5e20; border: 1px solid #c8e6c9; }
-.notice-close { background: none; border: none; font-size: 20px; line-height: 1; cursor: pointer; color: inherit; }
+.admin-header {
+  margin-bottom: 30px;
+  border-bottom: 2px solid #eaeaea;
+  padding-bottom: 20px;
+}
 
-.tabs { display: flex; gap: 10px; border-bottom: 2px solid #eaeaea; margin-bottom: 30px; }
-.tab-btn { padding: 12px 24px; background: none; border: none; font-size: 16px; font-weight: 500; color: #555; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -2px; transition: color 0.2s ease, border-color 0.2s ease; }
-.tab-btn:hover { color: #1a73e8; }
-.tab-btn.active { color: #1a73e8; border-bottom-color: #1a73e8; }
-.form-card { background: #f8f9fa; padding: 24px; border-radius: 12px; display: flex; gap: 20px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 30px; border: 1px solid #eaeaea; }
-.form-group { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 200px; }
-.form-group label { font-size: 14px; font-weight: 500; color: #555; }
-.form-group input, .form-group select { padding: 10px 12px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; outline: none; transition: border-color 0.2s; }
-.form-group input:focus, .form-group select:focus { border-color: #1a73e8; }
-.form-hint { flex-basis: 100%; margin: 0; font-size: 13px; color: #777; line-height: 1.5; }
-.btn-primary { padding: 10px 24px; background: #1a73e8; color: #fff; border: none; border-radius: 6px; font-size: 14px; font-weight: 500; cursor: pointer; height: 42px; transition: background 0.2s; }
-.btn-primary:hover { background: #1557b0; }
-.btn-primary:disabled { background: #b0bec5; cursor: not-allowed; }
-.btn-danger { padding: 6px 12px; background: #ef5350; color: #fff; border: none; border-radius: 4px; font-size: 13px; cursor: pointer; transition: background 0.2s; }
-.btn-danger:hover { background: #e53935; }
-.table-container { background: #fff; border-radius: 8px; border: 1px solid #eaeaea; overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; }
-th, td { padding: 16px; text-align: left; border-bottom: 1px solid #eaeaea; }
-th { background: #fcfcfc; font-weight: 600; color: #555; font-size: 14px; white-space: nowrap; }
-td { font-size: 14px; color: #333; }
-.filename { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.empty-state { text-align: center; color: #777; padding: 40px; font-style: italic; }
+.header-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+}
+
+.admin-header h1 {
+  margin: 0 0 8px;
+  font-size: 28px;
+  font-weight: 600;
+  color: #1a1f3a;
+}
+
+.admin-header p {
+  margin: 0;
+  color: #555;
+}
+
+.btn-logout {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 6px;
+  background: #ef5350;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.btn-logout:hover {
+  background: #e53935;
+}
+
+.notice {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.notice.error {
+  border: 1px solid #f5c6c0;
+  background: #fdecea;
+  color: #b71c1c;
+}
+
+.notice.success {
+  border: 1px solid #c8e6c9;
+  background: #e8f5e9;
+  color: #1b5e20;
+}
+
+.notice-close {
+  border: none;
+  background: none;
+  color: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tabs {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 30px;
+  border-bottom: 2px solid #eaeaea;
+}
+
+.tab-btn {
+  padding: 12px 24px;
+  border: none;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: #555;
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+  margin-bottom: -2px;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.tab-btn:hover {
+  color: #1a73e8;
+}
+
+.tab-btn.active {
+  border-bottom-color: #1a73e8;
+  color: #1a73e8;
+}
+
+.form-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 20px;
+  margin-bottom: 30px;
+  border: 1px solid #eaeaea;
+  border-radius: 12px;
+  background: #f8f9fa;
+  padding: 24px;
+}
+
+.device-form .form-group {
+  min-width: 150px;
+}
+
+.form-group {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 180px;
+}
+
+.form-group label {
+  color: #555;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.form-group input,
+.form-group select {
+  padding: 10px 12px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.form-group input:focus,
+.form-group select:focus {
+  border-color: #1a73e8;
+}
+
+.form-hint {
+  flex-basis: 100%;
+  margin: 0;
+  color: #777;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.form-hint code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: #eef1f5;
+}
+
+.btn-primary {
+  height: 42px;
+  padding: 10px 24px;
+  border: none;
+  border-radius: 6px;
+  background: #1a73e8;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.btn-primary:hover {
+  background: #1557b0;
+}
+
+.btn-primary:disabled {
+  background: #b0bec5;
+  cursor: not-allowed;
+}
+
+.btn-primary.small {
+  height: 34px;
+  padding: 6px 14px;
+  font-size: 13px;
+}
+
+.btn-danger {
+  padding: 6px 12px;
+  border: none;
+  border-radius: 4px;
+  background: #ef5350;
+  color: #fff;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.btn-danger:hover {
+  background: #e53935;
+}
+
+.btn-danger:disabled {
+  background: #e0e0e0;
+  color: #999;
+  cursor: not-allowed;
+}
+
+.table-container {
+  overflow-x: auto;
+  border: 1px solid #eaeaea;
+  border-radius: 8px;
+  background: #fff;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 16px;
+  border-bottom: 1px solid #eaeaea;
+  text-align: left;
+}
+
+th {
+  background: #fcfcfc;
+  color: #555;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+td {
+  color: #333;
+  font-size: 14px;
+}
+
+.filename {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empty-state {
+  padding: 30px;
+  color: #777;
+  text-align: center;
+  font-style: italic;
+}
+
+.empty-state.small {
+  padding: 14px;
+  font-size: 13px;
+}
+
+.inline-select {
+  padding: 6px 8px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background: #fff;
+  font-size: 13px;
+}
+
+.zone-editor {
+  margin-top: 34px;
+}
+
+.zone-editor-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  margin-bottom: 18px;
+}
+
+.zone-editor-header h2 {
+  margin: 0 0 6px;
+  color: #1a1f3a;
+  font-size: 20px;
+}
+
+.zone-editor-header p {
+  margin: 0;
+  color: #666;
+  font-size: 13px;
+}
+
+.zone-card {
+  margin-bottom: 18px;
+  border: 1px solid #e2e6ea;
+  border-radius: 10px;
+  background: #fff;
+  padding: 18px;
+}
+
+.zone-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.zone-card-header h3 {
+  margin: 0 0 4px;
+  color: #1a1f3a;
+  font-size: 16px;
+}
+
+.zone-meta {
+  color: #888;
+  font-size: 12px;
+}
+
+.playlist-list {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.playlist-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #f0f2f5;
+}
+
+.order {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 50%;
+  background: #eef4ff;
+  color: #1a73e8;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.media-meta {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.media-meta strong {
+  overflow: hidden;
+  color: #222;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.media-meta em {
+  color: #888;
+  font-size: 12px;
+  font-style: normal;
+}
+
+.duration-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #777;
+  font-size: 12px;
+}
+
+.duration-field input {
+  width: 64px;
+  padding: 6px 8px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+.item-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.item-actions button {
+  padding: 5px 9px;
+  border: 1px solid #d5dbe2;
+  border-radius: 4px;
+  background: #fff;
+  color: #444;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.item-actions button:disabled {
+  color: #bbb;
+  cursor: not-allowed;
+}
+
+.zone-add select {
+  width: 100%;
+  max-width: 460px;
+  padding: 9px 10px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 13px;
+}
+
+@media (max-width: 760px) {
+  .zone-editor-header,
+  .zone-card-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .playlist-list li {
+    flex-wrap: wrap;
+  }
+}
 </style>

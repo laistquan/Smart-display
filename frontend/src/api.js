@@ -25,6 +25,16 @@ export default {
   deleteAd: (id) => api.delete(`/ad/${id}`),
   getWeather: () => api.get('/data/weather', { timeout: 5000 }),
   getMetro: () => api.get('/data/metro', { timeout: 5000 }),
+  getDisplayConfig: (deviceKey) =>
+    api.get(deviceKey ? `/display/${encodeURIComponent(deviceKey)}` : '/display', {
+      timeout: 8000
+    }),
+  getDevices: () => api.get('/devices', { timeout: 8000 }),
+  createDevice: (payload) => api.post('/devices', payload),
+  updateDevice: (id, payload) => api.put(`/devices/${id}`, payload),
+  deleteDevice: (id) => api.delete(`/devices/${id}`),
+  getLayouts: () => api.get('/layouts', { timeout: 8000 }),
+  saveZonePlaylist: (zoneId, items) => api.put(`/zones/${zoneId}/playlist`, { items }),
   uploadContent: (formData) =>
     api.post('/content', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },

@@ -2,32 +2,38 @@
 
 A full-stack digital-signage dashboard for corporate lobbies. It shows company culture media,
 live employee services (clock, weather, metro) and advertisements on one screen, with a
-password-protected admin panel for uploading and deleting media.
+password-protected admin panel for media, devices and playlist management.
 
-**Current status: M0 engineering baseline (`1.5.0-m0`).** The display still uses the original
-fixed three-zone layout. Configurable single-screen zones and multi-device layouts are the M1
-work described in [docs/开发计划_V1.4-V1.5.md](docs/开发计划_V1.4-V1.5.md).
+**Current status: M1 split-screen (`1.5.0-m1`).** The display is now driven by a
+`device → layout → zones → playlist → media` model. The default `lobby-main` device uses the
+`classic` layout, which reproduces the original three-zone screen, so existing installations keep
+their visual after the migration.
 
 ## What works today
 
 | Area | Capability |
 | --- | --- |
-| Display `/display` | Fixed three-zone layout: culture media left, services top-right, ads bottom-right |
-| Culture zone | Images change every 6 s; videos play to the end; optional title overlay and VTT captions |
+| Display `/display` | Loads the default device (`lobby-main`); `?device=KEY` selects another display |
+| Layouts | Five presets: `classic`, `split-2`, `grid-4`, `triple-column`, `media-service` |
+| Zones | CSS Grid zones, each `media` (playlist) or `service` (clock, weather, metro) |
+| Playlists | Ordered mixed content/ad items, per-zone image duration (3–300 s); videos play to the end |
+| Devices | Multiple device keys share one deployment; each key has its own layout and URL |
+| Culture/media | Images rotate on their configured duration; video ends trigger the next item; title overlay |
 | Services | Live clock/date, weather (QWeather or demo), metro (demo data), demo badge |
-| Ads | JPG/PNG/GIF images, 8 s rotation |
-| Admin `/admin` | Basic Auth login, upload/delete culture media and ads, server error messages |
-| Freshness | Display polls content and ads every 60 s; no manual refresh needed |
-| Reliability | Health probe drives the status dot; API failures show an offline/empty state |
+| Ads | JPG/PNG/GIF images; assign ads to any media zone; 8 s default duration |
+| Admin `/admin` | Basic Auth, media/ad libraries, device creation, inline layout change, playlist editor |
+| Freshness | Display polls its configuration every 60 s; no manual refresh needed |
+| Reliability | Health probe drives the status dot; API failures keep the last good config |
 | Upload safety | Extension + declared MIME + magic-byte checks, UUID filenames, UTF-8 original names |
-| Tests | 9 API tests (`backend/test/api.test.js`) |
+| Tests | 12 API tests (`backend/test/api.test.js`) |
 
 ### Known limitations (planned, not bugs)
 
-- No device, layout, zone, playlist or scheduling model yet; every display opens `/display`.
-- `screen_type=service` is a legacy value. The admin panel no longer offers it and new
-  uploads are rejected by the server; service-zone media arrives with M1.
-- Ads are images only in M0 (the old admin panel accepted MP4 but could not render it).
+- Layouts are fixed presets; there is no drag-and-drop layout designer yet.
+- No scheduling or day-parting: a playlist is the same all day.
+- A `service` zone is the shared weather/metro/clock widget; it is not configurable per device
+  beyond appearing or not in the selected layout.
+- Ads are images only. Content can be JPG/PNG/GIF/MP4.
 - Metro data is demo data. Weather is demo data until `QWEATHER_KEY` is set.
 - Single admin account, no roles or audit log.
 - No built-in TLS; terminate HTTPS at Nginx.
@@ -49,6 +55,20 @@ Browser (display / admin)
         │
         └── uploads/ (files on disk)
 ```
+
+## Split-screen model
+
+```
+device (device_key) ──► layout (columns × rows)
+                           └─► zones (grid coordinates, kind: media | service)
+                                 ├─ media   ──► playlist ──► playlist_items ──► content | ad
+                                 └─ service ──► shared weather / metro / clock
+```
+
+- The default device is `lobby-main` on layout `classic`.
+- Every screen opens `http://host/display?device=KEY`; without the query it uses `lobby-main`.
+- A media zone can mix content and ads, reorder them, and set each image's duration.
+- Service zones render the shared `ServiceScreen` widget; they have no playlist.
 
 ## Requirements
 
@@ -87,11 +107,24 @@ npm run dev
 
 Open:
 
-- Display: `http://localhost:5173/display`
+- Default display: `http://localhost:5173/display`
+- A named display: `http://localhost:5173/display?device=branch-paris`
 - Admin: `http://localhost:5173/login`
 
 The Vite dev server proxies `/api` and `/uploads` to `http://localhost:3000`. If you change
 the backend `PORT`, update `frontend/vite.config.js` accordingly.
+
+### 3. First split-screen setup
+
+1. Log in at `/login`.
+2. Open the **Displays** tab and add a display (key, name, location, layout).
+3. Open the player URL shown in the table on that screen.
+4. Select the display in the zone editor, add media to each media zone, reorder, set durations,
+   and click **Save zone**.
+5. The player picks up the change within 60 seconds.
+
+Existing culture items and ads are copied into the `classic` playlists by migration 003, so an
+upgraded installation keeps showing its previous content without extra work.
 
 ## Environment variables
 
@@ -124,31 +157,40 @@ customer domain changes.
 | --- | --- | --- | --- |
 | GET | `/api/health` | no | Status, DB check, version, uptime, weather mode |
 | GET | `/api/auth-check` | Basic | Validate admin credentials |
-| GET | `/api/content` | no | All content rows |
-| GET | `/api/content/screen/:type` | no | `culture` or `service` rows |
-| POST | `/api/content` | Basic | Multipart upload (`title`, `file`); culture only in M0 |
-| DELETE | `/api/content/:id` | Basic | Delete row and file |
+| GET | `/api/content` | no | All content rows (library) |
+| GET | `/api/content/screen/:type` | no | Legacy `culture`/`service` rows |
+| POST | `/api/content` | Basic | Multipart upload (`title`, `file`); content library |
+| DELETE | `/api/content/:id` | Basic | Delete row, file and playlist references |
 | GET | `/api/ad` | no | Ad rows |
 | POST | `/api/ad` | Basic | Multipart upload (`title`, image `file`) |
-| DELETE | `/api/ad/:id` | Basic | Delete row and file |
+| DELETE | `/api/ad/:id` | Basic | Delete row, file and playlist references |
 | GET | `/api/data/weather` | no | Weather (`demo` / `fallback` flags) |
 | GET | `/api/data/metro` | no | Metro demo data |
+| GET | `/api/display` | no | Config for the default device |
+| GET | `/api/display/:deviceKey` | no | Config for one device (404 if unknown/inactive) |
+| GET | `/api/devices` | Basic | List devices |
+| POST | `/api/devices` | Basic | Create device (`key`, `name`, `location`, `layoutId`) |
+| PUT | `/api/devices/:id` | Basic | Update name/location/layout; default key is protected |
+| DELETE | `/api/devices/:id` | Basic | Delete a non-default device |
+| GET | `/api/layouts` | Basic | Layout presets with zones and playlists |
+| PUT | `/api/zones/:id/playlist` | Basic | Replace a media zone playlist (`items`) |
 
-Upload limits: JPG/PNG/GIF/MP4 for culture content, JPG/PNG/GIF for ads, 10 MB each.
+Upload limits: JPG/PNG/GIF/MP4 for content, JPG/PNG/GIF for ads, 10 MB each.
 The server checks the file extension, the declared MIME type and the file signature; rejected
-uploads are deleted from disk.
+uploads are deleted from disk. A playlist item references exactly one content or ad row.
 
 ## Tests and build
 
 ```powershell
 cd backend
-npm test                 # node --test; uses a temporary DB and upload directory
+npm test                 # node test/api.test.js; uses a temporary DB and upload directory
 
 cd ../frontend
 npm run build            # production bundle in frontend/dist
 ```
 
-The API test suite can also be run directly with `node test/api.test.js`.
+The API suite covers upload validation, auth, legacy migration-independent CRUD, the classic
+display contract, mixed playlists, device creation/updates/deletion and invalid playlist input.
 
 ## Deployment
 
@@ -162,7 +204,7 @@ Short version:
 4. Back up `backend/database.sqlite` and `backend/uploads/` together.
 
 Every customer gets an independent deployment, database and upload directory; there is no
-multi-tenant routing in M0.
+multi-tenant routing in M1.
 
 ## Project structure
 
@@ -174,14 +216,15 @@ smart-screen/
 │   ├── migrations/           # ordered SQL migrations
 │   ├── lib/uploads.js        # Multer config, MIME/signature checks
 │   ├── middleware/           # auth and JSON error handling
-│   ├── routes/               # content, ad, data
+│   ├── lib/display.js        # device/layout/playlist queries
+│   ├── routes/               # content, ad, data, display, devices, layouts, zones
 │   ├── scripts/seed.js       # optional demo data
 │   ├── seed/                 # demo SVG source files
 │   ├── test/api.test.js      # API tests
 │   ├── app.js                # Express app + graceful start/stop
 │   └── uploads/              # runtime files (ignored by Git)
 ├── frontend/
-│   ├── src/components/       # CultureScreen, ServiceScreen, AdScreen
+│   ├── src/components/       # MediaZone, ServiceScreen, legacy Culture/Ad components
 │   ├── src/views/            # Display, Admin, Login
 │   ├── src/composables/      # usePolling
 │   ├── src/api.js            # Axios client

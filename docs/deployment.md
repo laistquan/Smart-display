@@ -114,7 +114,7 @@ sudo certbot --nginx -d screen.example.com
 大屏只需要浏览器，不需要安装 Node。推荐 Windows + Edge：
 
 ```powershell
-msedge.exe --kiosk http://screen.example.com/display `
+msedge.exe --kiosk "http://screen.example.com/display?device=lobby-main" `
   --edge-kiosk-type=fullscreen `
   --no-first-run `
   --disable-features=msEdgeFirstRunExperience `
@@ -132,11 +132,18 @@ Linux 可用 Chromium：
 
 ```bash
 chromium --kiosk --noerrdialogs --disable-infobars --disable-session-crashed-bubble \
-  http://screen.example.com/display
+  "http://screen.example.com/display?device=lobby-main"
 ```
 
 放进桌面环境的 autostart。若客户使用 Android 广告机，用支持 kiosk 的浏览器锁定该 URL
-即可；M0 不提供原生 App。
+即可；M1 不提供原生 App。
+
+### 7.1 多台大屏
+
+每台大屏使用自己的设备 key，URL 为 `http://screen.example.com/display?device=KEY`。
+在管理端 **Displays** 里创建设备并选择版式，然后把这个 URL 配到对应终端。默认设备
+`lobby-main` 使用 `classic` 版式；不带 `?device=` 时也回退到它。设备 key 只能包含小写字母、
+数字和连字符（2–64 位）。
 
 ## 8. 备份、升级与回滚
 
