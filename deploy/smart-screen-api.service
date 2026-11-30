@@ -1,0 +1,25 @@
+[Unit]
+Description=Smart Screen API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=smartscreen
+Group=smartscreen
+WorkingDirectory=/opt/smart-screen/backend
+EnvironmentFile=/opt/smart-screen/backend/.env
+ExecStart=/usr/bin/node app.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=10
+KillSignal=SIGTERM
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/smart-screen/backend
+
+[Install]
+WantedBy=multi-user.target

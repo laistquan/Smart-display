@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#201234"/>
+      <stop offset="1" stop-color="#080816"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.26" cy="0.72" r="0.5">
+      <stop offset="0" stop-color="#f472b6" stop-opacity="0.3"/>
+      <stop offset="1" stop-color="#f472b6" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="80" height="80" patternUnits="userSpaceOnUse">
+      <path d="M 80 0 L 0 0 0 80" fill="none" stroke="#ffffff" stroke-opacity="0.05" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1600" height="900" fill="url(#bg)"/>
+  <rect width="1600" height="900" fill="url(#glow)"/>
+  <rect width="1600" height="900" fill="url(#grid)"/>
+
+  <circle cx="1200" cy="380" r="220" fill="none" stroke="#f472b6" stroke-opacity="0.65" stroke-width="2"/>
+  <circle cx="1200" cy="380" r="140" fill="none" stroke="#94c5ff" stroke-opacity="0.55" stroke-width="2"/>
+  <circle cx="1200" cy="380" r="58" fill="#38bdf8" fill-opacity="0.85"/>
+  <circle cx="1200" cy="380" r="300" fill="none" stroke="#ffffff" stroke-opacity="0.06" stroke-width="1"/>
+
+  <rect x="110" y="554" width="200" height="6" rx="3" fill="#f472b6"/>
+  <text x="110" y="408" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="124" font-weight="700" letter-spacing="3" fill="#faf5ff">ONE TEAM</text>
+  <text x="110" y="536" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="124" font-weight="700" letter-spacing="3" fill="#f472b6">ONE VISION</text>
+  <text x="114" y="648" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="26" letter-spacing="4" fill="#cbd5e1">PEOPLE  ·  TRUST  ·  MOMENTUM</text>
+</svg>

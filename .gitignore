@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+frontend/dist/
+
+# Secrets and local configuration
+backend/.env
+frontend/.env.local
+frontend/.env.*.local
+.env
+
+# Runtime data
+backend/database.sqlite
+backend/database.sqlite-*
+backend/uploads/*
+!backend/uploads/.gitkeep
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Python cache (docs tooling)
+__pycache__/
+*.pyc
