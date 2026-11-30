@@ -4,32 +4,33 @@ A full-stack digital-signage dashboard for corporate lobbies. It shows company c
 live employee services (clock, weather, metro) and advertisements on one screen, with a
 password-protected admin panel for media, devices and playlist management.
 
-**Current status: M1 split-screen (`1.5.0-m1`).** The display is now driven by a
+**Current status: M2 visual layout editor (`1.6.0-m2`).** The display is driven by a
 `device → layout → zones → playlist → media` model. The default `lobby-main` device uses the
 `classic` layout, which reproduces the original three-zone screen, so existing installations keep
-their visual after the migration.
+their visual after the migration. Custom layouts can be created and previewed in the admin UI.
 
 ## What works today
 
 | Area | Capability |
 | --- | --- |
 | Display `/display` | Loads the default device (`lobby-main`); `?device=KEY` selects another display |
-| Layouts | Five presets: `classic`, `split-2`, `grid-4`, `triple-column`, `media-service` |
-| Zones | CSS Grid zones, each `media` (playlist) or `service` (clock, weather, metro) |
+| Layouts | Five read-only presets plus custom layouts created from a grid, with a live zone preview |
+| Zones | CSS Grid zones with numeric coordinates; each `media` (playlist) or `service` (clock, weather, metro); overlap and bounds are validated |
 | Playlists | Ordered mixed content/ad items, per-zone image duration (3–300 s); videos play to the end |
 | Devices | Multiple device keys share one deployment; each key has its own layout and URL |
 | Culture/media | Images rotate on their configured duration; video ends trigger the next item; title overlay |
 | Services | Live clock/date, weather (QWeather or demo), metro (demo data), demo badge |
 | Ads | JPG/PNG/GIF images; assign ads to any media zone; 8 s default duration |
-| Admin `/admin` | Basic Auth, media/ad libraries, device creation, inline layout change, playlist editor |
+| Admin `/admin` | Basic Auth, media/ad libraries, layout editor, device creation, inline layout change, playlist editor |
 | Freshness | Display polls its configuration every 60 s; no manual refresh needed |
 | Reliability | Health probe drives the status dot; API failures keep the last good config |
 | Upload safety | Extension + declared MIME + magic-byte checks, UUID filenames, UTF-8 original names |
-| Tests | 12 API tests (`backend/test/api.test.js`) |
+| Tests | 14 API tests (`backend/test/api.test.js`) |
 
 ### Known limitations (planned, not bugs)
 
-- Layouts are fixed presets; there is no drag-and-drop layout designer yet.
+- Layouts are edited through numeric grid coordinates; there is no drag-and-drop designer yet.
+- Built-in layouts are read-only. Duplicate one to change its name, dimensions or zones.
 - No scheduling or day-parting: a playlist is the same all day.
 - A `service` zone is the shared weather/metro/clock widget; it is not configurable per device
   beyond appearing or not in the selected layout.
@@ -117,11 +118,14 @@ the backend `PORT`, update `frontend/vite.config.js` accordingly.
 ### 3. First split-screen setup
 
 1. Log in at `/login`.
-2. Open the **Displays** tab and add a display (key, name, location, layout).
-3. Open the player URL shown in the table on that screen.
-4. Select the display in the zone editor, add media to each media zone, reorder, set durations,
+2. Open the **Layouts** tab to use a built-in preset, or **New layout** to create a custom grid.
+   Add media/service zones with numeric grid coordinates; the preview validates bounds and overlaps.
+   Built-in presets are read-only — use **Duplicate** to change one.
+3. Open the **Displays** tab and add a display (key, name, location, layout).
+4. Open the player URL shown in the table on that screen.
+5. Select the display in the zone editor, add media to each media zone, reorder, set durations,
    and click **Save zone**.
-5. The player picks up the change within 60 seconds.
+6. The player picks up the change within 60 seconds.
 
 Existing culture items and ads are copied into the `classic` playlists by migration 003, so an
 upgraded installation keeps showing its previous content without extra work.
@@ -172,7 +176,13 @@ customer domain changes.
 | POST | `/api/devices` | Basic | Create device (`key`, `name`, `location`, `layoutId`) |
 | PUT | `/api/devices/:id` | Basic | Update name/location/layout; default key is protected |
 | DELETE | `/api/devices/:id` | Basic | Delete a non-default device |
-| GET | `/api/layouts` | Basic | Layout presets with zones and playlists |
+| GET | `/api/layouts` | Basic | Layouts with `isSystem`, zones and playlists |
+| POST | `/api/layouts` | Basic | Create a custom layout (`name`, `columns`, `rows`) |
+| PUT | `/api/layouts/:id` | Basic | Rename/describe a custom layout; resize if zones still fit |
+| DELETE | `/api/layouts/:id` | Basic | Delete an unused custom layout (409 if assigned) |
+| POST | `/api/layouts/:id/zones` | Basic | Add a zone to a custom layout |
+| PUT | `/api/zones/:id` | Basic | Rename/move a custom zone (key and kind are immutable) |
+| DELETE | `/api/zones/:id` | Basic | Delete a custom zone and its playlist |
 | PUT | `/api/zones/:id/playlist` | Basic | Replace a media zone playlist (`items`) |
 
 Upload limits: JPG/PNG/GIF/MP4 for content, JPG/PNG/GIF for ads, 10 MB each.
@@ -189,8 +199,9 @@ cd ../frontend
 npm run build            # production bundle in frontend/dist
 ```
 
-The API suite covers upload validation, auth, legacy migration-independent CRUD, the classic
-display contract, mixed playlists, device creation/updates/deletion and invalid playlist input.
+The API suite covers upload validation, auth, legacy CRUD, the classic display contract, mixed
+playlists, device creation/updates/deletion, custom layout/zone editing and built-in read-only
+protection.
 
 ## Deployment
 
@@ -204,7 +215,7 @@ Short version:
 4. Back up `backend/database.sqlite` and `backend/uploads/` together.
 
 Every customer gets an independent deployment, database and upload directory; there is no
-multi-tenant routing in M1.
+multi-tenant routing in M2.
 
 ## Project structure
 
@@ -217,6 +228,7 @@ smart-screen/
 │   ├── lib/uploads.js        # Multer config, MIME/signature checks
 │   ├── middleware/           # auth and JSON error handling
 │   ├── lib/display.js        # device/layout/playlist queries
+│   ├── lib/layouts.js        # custom layout/zone validation
 │   ├── routes/               # content, ad, data, display, devices, layouts, zones
 │   ├── scripts/seed.js       # optional demo data
 │   ├── seed/                 # demo SVG source files
@@ -224,7 +236,7 @@ smart-screen/
 │   ├── app.js                # Express app + graceful start/stop
 │   └── uploads/              # runtime files (ignored by Git)
 ├── frontend/
-│   ├── src/components/       # MediaZone, ServiceScreen, legacy Culture/Ad components
+│   ├── src/components/       # MediaZone, LayoutPreview, LayoutEditor, ServiceScreen
 │   ├── src/views/            # Display, Admin, Login
 │   ├── src/composables/      # usePolling
 │   ├── src/api.js            # Axios client

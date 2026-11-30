@@ -4,7 +4,7 @@
       <div class="header-content">
         <div>
           <h1>Admin Dashboard</h1>
-          <p>Manage media, displays and per-zone playlists. Players refresh within 60 seconds.</p>
+          <p>Manage media, layouts, displays and per-zone playlists. Players refresh within 60 seconds.</p>
         </div>
         <button class="btn-logout" @click="handleLogout">Logout</button>
       </div>
@@ -24,6 +24,9 @@
       </button>
       <button :class="['tab-btn', { active: currentTab === 'display' }]" @click="currentTab = 'display'">
         Displays
+      </button>
+      <button :class="['tab-btn', { active: currentTab === 'layout' }]" @click="currentTab = 'layout'">
+        Layouts
       </button>
     </div>
 
@@ -289,6 +292,10 @@
         </div>
       </div>
     </section>
+
+    <section v-if="currentTab === 'layout'" class="module-section">
+      <LayoutEditor :layouts="layouts" @refresh="fetchDisplays" @notice="handleChildNotice" />
+    </section>
   </div>
 </template>
 
@@ -296,6 +303,7 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import api from '../api';
+import LayoutEditor from '../components/LayoutEditor.vue';
 
 const router = useRouter();
 
@@ -333,6 +341,10 @@ const mediaZones = computed(
 
 function setNotice(type, text) {
   notice.value = { type, text };
+}
+
+function handleChildNotice(type, text) {
+  setNotice(type, text);
 }
 
 function errorMessage(error) {

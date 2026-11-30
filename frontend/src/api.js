@@ -34,6 +34,12 @@ export default {
   updateDevice: (id, payload) => api.put(`/devices/${id}`, payload),
   deleteDevice: (id) => api.delete(`/devices/${id}`),
   getLayouts: () => api.get('/layouts', { timeout: 8000 }),
+  createLayout: (payload) => api.post('/layouts', payload),
+  updateLayout: (id, payload) => api.put(`/layouts/${id}`, payload),
+  deleteLayout: (id) => api.delete(`/layouts/${id}`),
+  createZone: (layoutId, payload) => api.post(`/layouts/${layoutId}/zones`, payload),
+  updateZone: (id, payload) => api.put(`/zones/${id}`, payload),
+  deleteZone: (id) => api.delete(`/zones/${id}`),
   saveZonePlaylist: (zoneId, items) => api.put(`/zones/${zoneId}/playlist`, { items }),
   uploadContent: (formData) =>
     api.post('/content', formData, {

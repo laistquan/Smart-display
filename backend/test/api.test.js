@@ -246,3 +246,182 @@ test('service zones and invalid media references are rejected', async () => {
   });
   assert.equal(missingMedia.status, 400);
 });
+
+test('custom layouts, zones and device assignment can be managed', async () => {
+  const createLayout = await fetch(`${baseUrl}/api/layouts`, {
+    method: 'POST',
+    headers: { Authorization: auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'custom-wall',
+      description: 'Three columns with an info strip',
+      columns: 3,
+      rows: 2
+    })
+  });
+  assert.equal(createLayout.status, 201);
+  const layout = await createLayout.json();
+  assert.equal(layout.isSystem, false);
+  assert.equal(layout.columns, 3);
+  assert.equal(layout.zones.length, 0);
+
+  const mediaResponse = await fetch(`${baseUrl}/api/layouts/${layout.id}/zones`, {
+    method: 'POST',
+    headers: { Authorization: auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      key: 'main',
+      name: 'Main wall',
+      kind: 'media',
+      columnStart: 1,
+      columnEnd: 3,
+      rowStart: 1,
+      rowEnd: 2
+    })
+  });
+  assert.equal(mediaResponse.status, 201);
+  const mediaZone = await mediaResponse.json();
+  assert.equal(mediaZone.kind, 'media');
+  assert.ok(mediaZone.playlist.id);
+
+  const serviceResponse = await fetch(`${baseUrl}/api/layouts/${layout.id}/zones`, {
+    method: 'POST',
+    headers: { Authorization: auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      key: 'info',
+      name: 'Info strip',
+      kind: 'service',
+      columnStart: 3,
+      columnEnd: 4,
+      rowStart: 1,
+      rowEnd: 2
+    })
+  });
+  assert.equal(serviceResponse.status, 201);
+  const serviceZone = await serviceResponse.json();
+  assert.equal(serviceZone.playlist, null);
+
+  const overlap = await fetch(`${baseUrl}/api/layouts/${layout.id}/zones`, {
+    method: 'POST',
+    headers: { Authorization: auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      key: 'overlap',
+      name: 'Overlap',
+      kind: 'media',
+      columnStart: 1,
+      columnEnd: 2,
+      rowStart: 1,
+      rowEnd: 2
+    })
+  });
+  assert.equal(overlap.status, 400);
+
+  const outside = await fetch(`${baseUrl}/api/layouts/${layout.id}/zones`, {
+    method: 'POST',
+    headers: { Authorization: auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      key: 'outside',
+      name: 'Outside',
+      kind: 'media',
+      columnStart: 1,
+      columnEnd: 5,
+      rowStart: 1,
+      rowEnd: 2
+    })
+  });
+  assert.equal(outside.status, 400);
+
+  const rename = await fetch(`${baseUrl}/api/layouts/${layout.id}`, {
+    method: 'PUT',
+    headers: { Authorization: auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'custom-wall-renamed' })
+  });
+  assert.equal(rename.status, 200);
+  assert.equal((await rename.json()).name, 'custom-wall-renamed');
+
+  const moveZone = await fetch(`${baseUrl}/api/zones/${mediaZone.id}`, {
+    method: 'PUT',
+    headers: { Authorization: auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Main wall 2', columnStart: 1, columnEnd: 3 })
+  });
+  assert.equal(moveZone.status, 200);
+  assert.equal((await moveZone.json()).grid.columnEnd, 3);
+
+  const deviceResponse = await fetch(`${baseUrl}/api/devices`, {
+    method: 'POST',
+    headers: { Authorization: auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      key: 'custom-screen',
+      name: 'Custom screen',
+      layoutId: layout.id
+    })
+  });
+  assert.equal(deviceResponse.status, 201);
+  const device = await deviceResponse.json();
+
+  const blockedDelete = await fetch(`${baseUrl}/api/layouts/${layout.id}`, {
+    method: 'DELETE',
+    headers: { Authorization: auth }
+  });
+  assert.equal(blockedDelete.status, 409);
+
+  await fetch(`${baseUrl}/api/devices/${device.id}`, {
+    method: 'DELETE',
+    headers: { Authorization: auth }
+  });
+  const deleteZone = await fetch(`${baseUrl}/api/zones/${serviceZone.id}`, {
+    method: 'DELETE',
+    headers: { Authorization: auth }
+  });
+  assert.equal(deleteZone.status, 200);
+
+  const deleteLayout = await fetch(`${baseUrl}/api/layouts/${layout.id}`, {
+    method: 'DELETE',
+    headers: { Authorization: auth }
+  });
+  assert.equal(deleteLayout.status, 200);
+
+  const layouts = await (await fetch(`${baseUrl}/api/layouts`, { headers: { Authorization: auth } })).json();
+  assert.equal(layouts.some((item) => item.id === layout.id), false);
+});
+
+test('built-in layouts are read-only', async () => {
+  const rename = await fetch(`${baseUrl}/api/layouts/1`, {
+    method: 'PUT',
+    headers: { Authorization: auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'not-allowed' })
+  });
+  assert.equal(rename.status, 400);
+
+  const remove = await fetch(`${baseUrl}/api/layouts/1`, {
+    method: 'DELETE',
+    headers: { Authorization: auth }
+  });
+  assert.equal(remove.status, 400);
+
+  const addZone = await fetch(`${baseUrl}/api/layouts/1/zones`, {
+    method: 'POST',
+    headers: { Authorization: auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      key: 'extra',
+      name: 'Extra',
+      kind: 'media',
+      columnStart: 1,
+      columnEnd: 2,
+      rowStart: 1,
+      rowEnd: 2
+    })
+  });
+  assert.equal(addZone.status, 400);
+
+  const moveZone = await fetch(`${baseUrl}/api/zones/1`, {
+    method: 'PUT',
+    headers: { Authorization: auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Not allowed' })
+  });
+  assert.equal(moveZone.status, 400);
+
+  const deleteZone = await fetch(`${baseUrl}/api/zones/1`, {
+    method: 'DELETE',
+    headers: { Authorization: auth }
+  });
+  assert.equal(deleteZone.status, 400);
+});

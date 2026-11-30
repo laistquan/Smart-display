@@ -2,7 +2,14 @@ const express = require('express');
 const db = require('../db');
 const adminAuth = require('../middleware/auth');
 const { HttpError } = require('../middleware/errors');
-const { listPlaylistItems, replacePlaylistItems } = require('../lib/display');
+const { listZones, listPlaylistItems, replacePlaylistItems } = require('../lib/display');
+const {
+  parseGrid,
+  assertInsideLayout,
+  assertNoOverlap,
+  getZoneWithLayout,
+  assertCustomLayout
+} = require('../lib/layouts');
 
 const router = express.Router();
 const MAX_ITEMS = 100;
@@ -75,6 +82,50 @@ router.put('/:id/playlist', adminAuth, (req, res, next) => {
     replacePlaylistItems(zoneId, items);
 
     res.json({ zoneId, ...listPlaylistItems(zoneId) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.put('/:id', adminAuth, (req, res, next) => {
+  try {
+    const zone = getZoneWithLayout(req.params.id);
+    assertCustomLayout(zone);
+
+    const name =
+      req.body.name === undefined ? zone.name : String(req.body.name).trim().slice(0, 80);
+    if (!name) throw new HttpError(400, 'Zone name is required.');
+
+    const grid = parseGrid(req.body, zone);
+    assertInsideLayout({ columns: zone.columns, rows: zone.rows }, grid);
+    assertNoOverlap(listZones(zone.layout_id), { id: zone.id, key: zone.zone_key, grid });
+
+    db.prepare(
+      `UPDATE zones
+       SET name = ?, column_start = ?, column_end = ?, row_start = ?, row_end = ?
+       WHERE id = ?`
+    ).run(name, grid.columnStart, grid.columnEnd, grid.rowStart, grid.rowEnd, zone.id);
+
+    res.json({
+      id: zone.id,
+      key: zone.zone_key,
+      name,
+      kind: zone.kind,
+      grid,
+      playlist: zone.kind === 'media' ? listPlaylistItems(zone.id) : null
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.delete('/:id', adminAuth, (req, res, next) => {
+  try {
+    const zone = getZoneWithLayout(req.params.id);
+    assertCustomLayout(zone);
+
+    db.prepare('DELETE FROM zones WHERE id = ?').run(zone.id);
+    res.json({ success: true, message: 'Zone deleted.' });
   } catch (error) {
     next(error);
   }
