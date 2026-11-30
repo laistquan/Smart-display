@@ -39,8 +39,17 @@ sudo -u smartscreen nano .env
 NODE_ENV=production
 PORT=3000
 ADMIN_USERNAME=admin
-ADMIN_PASSWORD=<每个客户唯一的强密码>
-QWEATHER_KEY=<可选>
+ADMIN_PASSWORD=<unique strong password per customer>
+WEATHER_PROVIDER=open-meteo
+WEATHER_LAT=48.8566
+WEATHER_LON=2.3522
+WEATHER_LOCATION=Paris, France
+# Optional: only when WEATHER_PROVIDER=qweather
+QWEATHER_KEY=
+TRANSIT_PROVIDER=prim
+PRIM_API_KEY=<PRIM API token>
+TRANSIT_STOP_AREA=Gare de Lyon
+# TRANSIT_LINES=1,14,A
 CORS_ORIGIN=https://screen.example.com
 ```
 

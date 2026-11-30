@@ -4,10 +4,11 @@ A full-stack digital-signage dashboard for corporate lobbies. It shows company c
 live employee services (clock, weather, metro) and advertisements on one screen, with a
 password-protected admin panel for media, devices and playlist management.
 
-**Current status: M2 visual layout editor (`1.6.0-m2`).** The display is driven by a
+**Current status: live data (`1.7.0`).** The display is driven by a
 `device → layout → zones → playlist → media` model. The default `lobby-main` device uses the
 `classic` layout, which reproduces the original three-zone screen, so existing installations keep
 their visual after the migration. Custom layouts can be created and previewed in the admin UI.
+Weather is live through Open-Meteo; metro/RER is live through PRIM when `PRIM_API_KEY` is set.
 
 ## What works today
 
@@ -19,13 +20,13 @@ their visual after the migration. Custom layouts can be created and previewed in
 | Playlists | Ordered mixed content/ad items, per-zone image duration (3–300 s); videos play to the end |
 | Devices | Multiple device keys share one deployment; each key has its own layout and URL |
 | Culture/media | Images rotate on their configured duration; video ends trigger the next item; title overlay |
-| Services | Live clock/date, weather (QWeather or demo), metro (demo data), demo badge |
+| Services | Live clock/date, live weather (Open-Meteo by default, QWeather optional), live Paris metro/RER via PRIM (demo fallback), source badges |
 | Ads | JPG/PNG/GIF images; assign ads to any media zone; 8 s default duration |
 | Admin `/admin` | Basic Auth, media/ad libraries, layout editor, device creation, inline layout change, playlist editor |
 | Freshness | Display polls its configuration every 60 s; no manual refresh needed |
 | Reliability | Health probe drives the status dot; API failures keep the last good config |
 | Upload safety | Extension + declared MIME + magic-byte checks, UUID filenames, UTF-8 original names |
-| Tests | 14 API tests (`backend/test/api.test.js`) |
+| Tests | 23 tests: 15 API tests (`backend/test/api.test.js`) + 8 provider tests (`backend/test/providers.test.js`) |
 
 ### Known limitations (planned, not bugs)
 
@@ -35,7 +36,9 @@ their visual after the migration. Custom layouts can be created and previewed in
 - A `service` zone is the shared weather/metro/clock widget; it is not configurable per device
   beyond appearing or not in the selected layout.
 - Ads are images only. Content can be JPG/PNG/GIF/MP4.
-- Metro data is demo data. Weather is demo data until `QWEATHER_KEY` is set.
+- Weather is live by default through Open-Meteo. QWeather remains an optional provider.
+- Metro/RER is live only when `PRIM_API_KEY` is set; otherwise the service zone shows demo
+  departures. PRIM real-time coverage is partial, and an empty departure list is normal.
 - Single admin account, no roles or audit log.
 - No built-in TLS; terminate HTTPS at Nginx.
 
@@ -75,7 +78,8 @@ device (device_key) ──► layout (columns × rows)
 
 - Node.js **22 or newer** (the local development machine uses Node 26).
 - npm.
-- Optional: QWeather API key for live weather.
+- Optional: a free PRIM API key for live Paris metro/RER departures. Weather works without a
+  key through Open-Meteo; QWeather remains optional.
 
 ## Quick start
 
@@ -130,6 +134,32 @@ the backend `PORT`, update `frontend/vite.config.js` accordingly.
 Existing culture items and ads are copied into the `classic` playlists by migration 003, so an
 upgraded installation keeps showing its previous content without extra work.
 
+## Live weather and transit
+
+The service zone is designed for a French deployment and uses English API fields.
+
+**Weather** is live by default with [Open-Meteo](https://open-meteo.com/). It needs no key and
+uses Paris coordinates (`48.8566, 2.3522`). Override them with `WEATHER_LAT`/`WEATHER_LON`, or
+per request with `?lat=...&lon=...`. Set `WEATHER_PROVIDER=demo` for a fixed demonstration or
+`WEATHER_PROVIDER=qweather` plus `QWEATHER_KEY` to use QWeather.
+
+**Metro/RER** uses the official Île-de-France Mobilités PRIM Navitia API:
+
+1. Create a free account at <https://prim.iledefrance-mobilites.fr>.
+2. Generate an API token under **My authentication tokens → API**.
+3. Put it in `backend/.env` as `PRIM_API_KEY=...`.
+4. Set `TRANSIT_STOP_AREA` to a station name (`Gare de Lyon`) or a stop area id
+   (`stop_area:IDFM:71364`). A name is resolved once and cached.
+5. Restart the backend. Without a key the service zone keeps working with demo departures and a
+   `DEMO` badge; upstream failures also fall back and include a `warning` field.
+
+The backend sends `apikey: <token>` (the PRIM header, not a Bearer token), caches departures for
+4 minutes and weather for 10 minutes, and caps upstream calls at 5 s. The default PRIM quota is
+about 5 requests/second and 1,000 requests/day per API, so keep one backend per customer and
+leave the cache enabled. Use `TRANSIT_LINES=1,14,A` to pin the lines shown; otherwise the next
+three unique lines are displayed. Full details and response examples are in
+[docs/data-apis.md](docs/data-apis.md).
+
 ## Environment variables
 
 Backend (`backend/.env`):
@@ -140,7 +170,18 @@ Backend (`backend/.env`):
 | `ADMIN_PASSWORD` | yes | Real password; placeholders and `:` are rejected at startup |
 | `PORT` | no | API port, default `3000` |
 | `NODE_ENV` | no | `development` or `production` |
-| `QWEATHER_KEY` | no | QWeather key; empty means demo weather |
+| `WEATHER_PROVIDER` | no | `open-meteo` (default), `qweather`, or `demo` |
+| `WEATHER_LAT` / `WEATHER_LON` | no | Default weather coordinates; Paris by default |
+| `WEATHER_LOCATION` | no | Label shown in the service zone; default `Paris, France` |
+| `WEATHER_CACHE_TTL_MS` | no | Weather cache TTL; default 10 minutes |
+| `QWEATHER_KEY` | no | Only needed when `WEATHER_PROVIDER=qweather` |
+| `TRANSIT_PROVIDER` | no | `prim` (default) or `demo` |
+| `PRIM_API_KEY` | no | PRIM API token; empty means demo metro |
+| `TRANSIT_STOP_AREA` | no | Stop area name or `stop_area:IDFM:<id>`; default `Gare de Lyon` |
+| `TRANSIT_STATION_NAME` | no | Optional display label when using a raw stop area id |
+| `TRANSIT_LINES` | no | Comma-separated labels to show, for example `1,14,A` |
+| `TRANSIT_MAX_LINES` | no | Maximum unique lines shown; default `3` |
+| `TRANSIT_CACHE_TTL_MS` | no | Departure cache TTL; default 4 minutes |
 | `CORS_ORIGIN` | no | Comma-separated origins or `*` (default) |
 | `DB_PATH` | no | SQLite file path; useful for tests/volumes |
 | `UPLOAD_DIR` | no | Upload directory; useful for tests/volumes |
@@ -168,8 +209,8 @@ customer domain changes.
 | GET | `/api/ad` | no | Ad rows |
 | POST | `/api/ad` | Basic | Multipart upload (`title`, image `file`) |
 | DELETE | `/api/ad/:id` | Basic | Delete row, file and playlist references |
-| GET | `/api/data/weather` | no | Weather (`demo` / `fallback` flags) |
-| GET | `/api/data/metro` | no | Metro demo data |
+| GET | `/api/data/weather` | no | Weather; optional `lat`, `lon`, `location`; `demo`/`fallback` flags |
+| GET | `/api/data/metro` | no | Metro/RER departures; optional `station`; `demo`/`fallback` flags |
 | GET | `/api/display` | no | Config for the default device |
 | GET | `/api/display/:deviceKey` | no | Config for one device (404 if unknown/inactive) |
 | GET | `/api/devices` | Basic | List devices |
@@ -193,7 +234,7 @@ uploads are deleted from disk. A playlist item references exactly one content or
 
 ```powershell
 cd backend
-npm test                 # node test/api.test.js; uses a temporary DB and upload directory
+npm test                 # API + provider tests; uses a temporary DB and upload directory
 
 cd ../frontend
 npm run build            # production bundle in frontend/dist
@@ -201,7 +242,8 @@ npm run build            # production bundle in frontend/dist
 
 The API suite covers upload validation, auth, legacy CRUD, the classic display contract, mixed
 playlists, device creation/updates/deletion, custom layout/zone editing and built-in read-only
-protection.
+protection. The provider suite covers Open-Meteo/QWeather normalization, Paris-time departure
+parsing, line filtering, PRIM stop-area resolution and fallback behavior without a key.
 
 ## Deployment
 
@@ -215,7 +257,7 @@ Short version:
 4. Back up `backend/database.sqlite` and `backend/uploads/` together.
 
 Every customer gets an independent deployment, database and upload directory; there is no
-multi-tenant routing in M2.
+multi-tenant routing in this release.
 
 ## Project structure
 
@@ -229,10 +271,13 @@ smart-screen/
 │   ├── middleware/           # auth and JSON error handling
 │   ├── lib/display.js        # device/layout/playlist queries
 │   ├── lib/layouts.js        # custom layout/zone validation
+│   ├── lib/weather.js        # Open-Meteo/QWeather adapters + cache
+│   ├── lib/transit.js        # PRIM Navitia adapter, stop-area and time parsing
 │   ├── routes/               # content, ad, data, display, devices, layouts, zones
 │   ├── scripts/seed.js       # optional demo data
 │   ├── seed/                 # demo SVG source files
 │   ├── test/api.test.js      # API tests
+│   ├── test/providers.test.js # weather/transit provider tests
 │   ├── app.js                # Express app + graceful start/stop
 │   └── uploads/              # runtime files (ignored by Git)
 ├── frontend/

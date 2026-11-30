@@ -10,6 +10,8 @@ process.env.UPLOAD_DIR = path.join(tempRoot, 'uploads');
 process.env.ADMIN_USERNAME = 'admin';
 process.env.ADMIN_PASSWORD = 'test-password';
 process.env.QWEATHER_KEY = '';
+process.env.WEATHER_PROVIDER = 'demo';
+process.env.TRANSIT_PROVIDER = 'demo';
 
 const { app } = require('../app');
 const db = require('../db');
@@ -125,10 +127,26 @@ test('weather and metro expose explicit demo flags', async () => {
   const weather = await (await fetch(`${baseUrl}/api/data/weather`)).json();
   assert.equal(weather.demo, true);
   assert.equal(weather.source, 'demo');
+  assert.equal(weather.location, 'Paris, France');
 
   const metro = await (await fetch(`${baseUrl}/api/data/metro`)).json();
   assert.equal(metro.demo, true);
+  assert.equal(metro.station, 'Gare de Lyon');
   assert.ok(Array.isArray(metro.lines));
+});
+
+test('weather coordinates are validated', async () => {
+  const missingLon = await fetch(`${baseUrl}/api/data/weather?lat=48.85`);
+  assert.equal(missingLon.status, 400);
+  assert.deepEqual(await missingLon.json(), { error: 'lat and lon must be provided together.' });
+
+  const badLat = await fetch(`${baseUrl}/api/data/weather?lat=abc&lon=2.35`);
+  assert.equal(badLat.status, 400);
+  assert.deepEqual(await badLat.json(), { error: 'lat must be a number.' });
+
+  const outOfRange = await fetch(`${baseUrl}/api/data/weather?lat=91&lon=2.35`);
+  assert.equal(outOfRange.status, 400);
+  assert.deepEqual(await outOfRange.json(), { error: 'lat must be between -90 and 90.' });
 });
 
 test('default display resolves the classic three-zone layout', async () => {

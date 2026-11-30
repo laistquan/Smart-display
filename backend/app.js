@@ -40,7 +40,8 @@ app.get('/api/health', (req, res) => {
       version: pkg.version,
       uptime: Math.floor((Date.now() - startedAt) / 1000),
       time: new Date().toISOString(),
-      weather: config.qweatherKey ? 'configured' : 'demo'
+      weather: config.weatherProvider,
+      transit: config.primApiKey && config.transitProvider === 'prim' ? 'prim' : 'demo'
     });
   } catch (error) {
     console.error('[health] database check failed:', error);

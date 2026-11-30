@@ -29,6 +29,7 @@
         <span v-if="metro?.demo" class="demo-badge">DEMO</span>
         <span class="icon" aria-hidden="true">🚇</span>
       </div>
+      <div v-if="metro?.station" class="station-name">{{ metro.station }}</div>
       <div v-if="metro?.lines?.length" class="metro-list">
         <div v-for="line in metro.lines" :key="line.line" class="metro-line">
           <div class="line-name">{{ line.line }}</div>
@@ -39,7 +40,7 @@
         </div>
       </div>
       <div v-else class="data-empty">
-        {{ metroError ? 'Metro data temporarily unavailable' : 'Loading metro data…' }}
+        {{ metroError ? 'Metro data temporarily unavailable' : metro ? 'No upcoming departures' : 'Loading metro data…' }}
       </div>
     </div>
   </div>
@@ -169,6 +170,16 @@ usePolling(loadMetro, 5 * 60 * 1000);
 .icon {
   margin-left: auto;
   font-size: 18px;
+}
+
+.station-name {
+  font-size: 10px;
+  color: #8892b0;
+  letter-spacing: 0.5px;
+  margin: -4px 0 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .weather-content {
