@@ -1,1 +1,75 @@
-# 智慧企业信息展示系统 · 使用手册（文档工程）本目录存放《智慧企业信息展示系统 使用手册 V1.0》的交付文件与可复现的生成源码。## 交付文件|文件|说明||-|-||`智慧企业信息展示系统\\\\\\\_使用手册\\\\\\\_V1.0\\\\\\\_正式.pdf`|正式阅读/打印版，76 页，含目录、页眉页脚、6 张图表||`智慧企业信息展示系统\\\\\\\_使用手册\\\\\\\_V1.0.docx`|可编辑源文件，Word 打开即为最终排版（目录已生成，76 页）||`assets/\\\\\\\*.png`|手册内 6 张插图的源图（220 dpi）|> `智慧企业信息展示系统\\\\\\\_使用手册\\\\\\\_V1.0.pdf` 为早期构建版本，当前被预览进程占用、无法覆盖或删除；> 内容与正式版仅差一处提示框分页。请在关闭预览后删除，以正式版为准。## 手册结构* 前置：封面、文档控制（修订记录/分发范围/相关文档）、阅读指南、目录* 第 1 章 文档说明* 第 2 章 系统概述（总体架构、界面构成、角色、数据构成）* 第 3 章 运行环境与网络规划（硬件、软件、拓扑、IP、端口、域名证书）* 第 4 章 网络设定（静态 IP、DNS、防火墙、Nginx + HTTPS、出网、终端、验证）* 第 5 章 安装与部署（依赖、构建、发布、服务注册、升级回滚）* 第 6 章 系统配置（环境变量、真实天气接入、地铁接口约定、展示参数、字幕）* 第 7 章 首次启动与验收（启动顺序、自检、验收用例）* 第 8 章 管理端使用（登录、内容/广告管理、素材规范、发布流程、错误对照）* 第 9 章 展示端使用（全屏、轮播规则、数据卡片、Kiosk、异常表现、多终端）* 第 10 章 日常运维（巡检、备份恢复、日志、账号密码、容量、监控）* 第 11 章 故障排查（分层方法、诊断命令、速查表、典型案例）* 第 12 章 安全与合规（鉴权、传输、上传、网络、隐私、广告合规）* 第 13 章 功能状态与演进路线（真实数据、分屏、摄像头互动的现状与规划）* 附录 A\~E：接口参考、项目结构、命令速查、交接清单、术语表## 重新生成依赖：Python 3.12（python-docx、Pillow）、Windows + Microsoft Word（用于更新目录域并导出 PDF）。```powershell# 1) 生成插图（仅在修改图示时需要）python docs/src/make\\\\\\\_figures.py# 2) 生成 DOCX（无目录页码，域待更新）python docs/src/build.py# 3) 用 Word 更新目录/页码并导出 PDF#    脚本使用中文版 Word 的内置样式名「目录 1 / 目录 2」Invoke-Expression (Get-Content -Raw 'docs/src/finalize.ps1')```生成结果位于 `docs/build/`，随后复制为上面的交付文件名即可。> 注意：`build.py` 只负责版式与内容；目录页码、页眉页脚域必须经 Word 更新，否则目录为空。> `finalize.ps1` 需以 UTF-8 读取（PowerShell 5.1 直接执行会因 ANSI 解码导致中文样式名失效）。## 源码说明|文件|职责||-|-||`src/docx\\\\\\\_helpers.py`|样式、页眉页脚、页码域、表格、提示框、代码块、图表题注等构建原语||`src/content\\\\\\\_front.py`|封面、文档控制、阅读指南、目录||`src/content\\\\\\\_ch1\\\\\\\_7.py`|第 1\~7 章||`src/content\\\\\\\_ch8\\\\\\\_13.py`|第 8\~13 章||`src/content\\\\\\\_appendix.py`|附录 A\~E||`src/build.py`|组装三节（封面 / 前置罗马页码 / 正文阿拉伯页码）并输出||`src/finalize.ps1`|Word COM：更新目录域、套用目录字体、导出 DOCX + PDF||`src/make\\\\\\\_figures.py`|6 张插图（Pillow 绘制，中文字体 微软雅黑）||`src/figlib.py`|绘图工具库（圆角框、箭头、虚线、混排文字）|## 内容维护约定* 章节号、表号（`表 X-Y`）、图号（`图 X-Y`）、代码清单号（`代码清单 X-Y`）由构建脚本自动编号，按章重置。* 表格题注在表上方，图题在图下方；正文引用需与编号保持一致。* 插图修改后请保持 16:9 或接近的宽高比，正文按 15.6\~16 cm 宽插入。* 文档版本升级时同步更新：封面版本、文档控制页修订记录、页眉版本号。
+# Documentation
+
+This directory contains the operator manuals, technical guides, delivery records and the source used to generate the printed manuals. The product is **Smart Screen 1.9.0**; future work is kept in the undated backlog.
+
+## Start here
+
+| Document | Audience | Notes |
+| --- | --- | --- |
+| [README (English)](../README.md) | Everyone | Product overview, quick start and configuration |
+| [README (中文)](../README.zh.md) | 中文读者 | 产品概览、快速启动与配置 |
+| [README (Français)](../README.fr.md) | Lecteurs francophones | Présentation, démarrage et configuration |
+| [Operator manual, Chinese](智慧企业信息展示系统_操作手册_V2.0.docx) / [PDF](智慧企业信息展示系统_操作手册_V2.0.pdf) | Editors, workplace managers, IT | 25 pages, V2.0 |
+| [Operator manual, English](Smart-Screen_Operator-Manual_V2.0_en.docx) / [PDF](Smart-Screen_Operator-Manual_V2.0_en.pdf) | Editors, workplace managers, IT | 23 pages, V2.0 |
+
+## Technical guides
+
+| Document | Contents |
+| --- | --- |
+| [Data APIs](data-apis.md) | Weather, metro, PRIM setup, response shapes, quotas and fallback behaviour |
+| [Deployment](deployment.md) | Per-client Nginx, systemd, SQLite, kiosk and upgrade notes |
+| [Backlog](BACKLOG.md) | Future work, intentionally without dates or milestones |
+
+## Delivery records
+
+These records describe what was verified at each delivery point. They are historical, not a roadmap.
+
+| Record | Scope |
+| --- | --- |
+| [M0 acceptance](M0-验收报告.md) | Upload hardening, polling, migrations, deployment baseline |
+| [M1 acceptance](M1-验收报告.md) | Layouts, zones, playlists and dynamic player |
+| [M2 acceptance](M2-验收报告.md) | Custom layout editor and zone validation |
+| [P0 acceptance](P0-验收报告.md) | Per-device services, metro line picker, offline cache, localisation |
+| [Delivery plan](开发计划_V1.4-V1.5.md) | Original milestone plan and execution notes |
+
+The announcement ticker, bright UI and documentation refresh are recorded in the git history rather than in a separate report.
+
+## Manual sources
+
+```text
+docs/
+├── assets/                  # diagrams and UI screenshots used in the manuals
+├── build/                   # generated raw and clean DOCX files (ignored)
+├── src/
+│   ├── docx_helpers.py      # DOCX styling, tables, notes, headers and footers
+│   ├── build_operator_manual.py
+│   ├── finalize_manuals.ps1 # Word COM: update TOC/page fields, export DOCX + PDF
+│   └── ...                  # legacy V1 manual sources, kept for reference
+├── 智慧企业信息展示系统_操作手册_V2.0.docx / .pdf
+└── Smart-Screen_Operator-Manual_V2.0_en.docx / .pdf
+```
+
+## Regenerating the manuals
+
+Requirements: Python 3.12 with `python-docx`, Microsoft Word on Windows, and the screenshots in `docs/assets/screen-*.png`.
+
+```powershell
+# 1. Build both raw DOCX files
+& 'C:\Users\laist\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe' docs\src\build_operator_manual.py
+
+# 2. Normalise the DOCX XML (resaving avoids a Word open issue with the first build)
+& 'C:\Users\laist\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe' -c "import docx; [docx.Document(p).save(p.replace('-raw.docx','-clean.docx')) for p in [r'docs/build/manual-zh-raw.docx', r'docs/build/manual-en-raw.docx']]"
+
+# 3. Update the TOC and page fields, then export DOCX + PDF
+powershell -NoProfile -ExecutionPolicy Bypass -File docs\src\finalize_manuals.ps1
+```
+
+The final files are written into `docs/`; the intermediate files stay in the ignored `docs/build/` directory.
+
+## Conventions
+
+- English is the default language for code, API names, logs and the English manual.
+- Chinese is used for the Chinese README and manual; French for the French README.
+- User-facing product strings live in `frontend/src/i18n.js` and the admin UI.
+- Do not add dates or delivery promises to the backlog.
+- Keep screenshots current when the UI changes; use `docs/assets/screen-*.png`.

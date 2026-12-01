@@ -301,6 +301,17 @@ class Manual:
     def __init__(self, assets_dir):
         self.doc = Document()
         self.assets = assets_dir
+        # Header/footer wording is language-specific; callers can override it
+        # before creating the first section.
+        self.header_title = "智慧企业信息展示系统 · 使用手册"
+        self.header_version = "V1.0"
+        self.footer_text = "内部资料 · 注意保密"
+        self.page_prefix = "第 "
+        self.page_mid = " 页 / 共 "
+        self.page_suffix = " 页"
+        self.table_label = "表"
+        self.figure_label = "图"
+        self.code_label = "代码清单"
         self.tbl_no = 0
         self.fig_no = 0
         self.code_no = 0
@@ -533,6 +544,9 @@ class Manual:
         r.bold = True
         r.font.size = Pt(10)
         r.font.color.rgb = RGBColor.from_string(color)
+        gap = p.add_run("　")
+        _set_run_fonts(gap)
+        gap.font.size = Pt(10)
         rich(p, text, size=10, color=None)
         self.spacer(4)
         return t
@@ -552,7 +566,7 @@ class Manual:
               header_fill=NAVY, kind="data", numbered=True):
         if caption:
             self.tbl_no += 1
-            label = (f"表 {self.chapter}-{self.tbl_no}　{caption}"
+            label = (f"{self.table_label} {self.chapter}-{self.tbl_no}　{caption}"
                      if numbered else caption)
             self.doc.add_paragraph(label, style="Tbl Caption")
         n_cols = len(headers) if headers else len(rows[0])
@@ -646,7 +660,7 @@ class Manual:
         if caption:
             self.code_no += 1
             self.doc.add_paragraph(
-                f"代码清单 {self.chapter}-{self.code_no}　{caption}",
+                f"{self.code_label} {self.chapter}-{self.code_no}　{caption}",
                 style="Tbl Caption")
         p = self.doc.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.LEFT
@@ -682,7 +696,7 @@ class Manual:
         p.add_run().add_picture(path, width=Cm(width_cm))
         self.fig_no += 1
         self.doc.add_paragraph(
-            f"图 {self.chapter}-{self.fig_no}　{caption}", style="Fig Caption")
+            f"{self.figure_label} {self.chapter}-{self.fig_no}　{caption}", style="Fig Caption")
 
     def toc(self):
         p = self.doc.add_paragraph()
@@ -739,11 +753,11 @@ class Manual:
         pf.tab_stops.add_tab_stop(Cm(16.0), WD_TAB_ALIGNMENT.RIGHT)
         if not enabled:
             return
-        r = p.add_run("智慧企业信息展示系统 · 使用手册")
+        r = p.add_run(self.header_title)
         _set_run_fonts(r)
         r.font.size = Pt(8.5)
         r.font.color.rgb = RGBColor.from_string("8A94A6")
-        r = p.add_run("\t版本 V1.0")
+        r = p.add_run("\t" + self.header_version)
         _set_run_fonts(r)
         r.font.size = Pt(8.5)
         r.font.color.rgb = RGBColor.from_string("8A94A6")
@@ -764,22 +778,22 @@ class Manual:
         paragraph_border(p, "top", 4, "E2E8F0", 4)
         if not enabled:
             return
-        r = p.add_run("内部资料 · 注意保密")
+        r = p.add_run(self.footer_text)
         _set_run_fonts(r)
         r.font.size = Pt(8)
         r.font.color.rgb = RGBColor.from_string("8A94A6")
         r = p.add_run("\t")
-        r = p.add_run("第 ")
+        r = p.add_run(self.page_prefix)
         _set_run_fonts(r)
         r.font.size = Pt(8.5)
         r.font.color.rgb = RGBColor.from_string("44506B")
         field(p, "PAGE", "1", size=8.5, color="44506B")
-        r = p.add_run(" 页 / 共 ")
+        r = p.add_run(self.page_mid)
         _set_run_fonts(r)
         r.font.size = Pt(8.5)
         r.font.color.rgb = RGBColor.from_string("44506B")
         field(p, "SECTIONPAGES", "1", size=8.5, color="44506B")
-        r = p.add_run(" 页")
+        r = p.add_run(self.page_suffix)
         _set_run_fonts(r)
         r.font.size = Pt(8.5)
         r.font.color.rgb = RGBColor.from_string("44506B")
