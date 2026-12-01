@@ -25,6 +25,7 @@
       <template v-for="zone in config.layout.zones" :key="zone.id">
         <ServiceScreen
           v-if="zone.kind === 'service'"
+          :settings="config.service"
           :style="zoneStyle(zone)"
           aria-label="Live Enterprise Services"
         />
@@ -33,6 +34,7 @@
           :items="zone.playlist?.items || []"
           :zone="zone"
           :variant="zoneVariant(zone)"
+          :locale="config.service?.locale || 'en-GB'"
           :style="zoneStyle(zone)"
           :aria-label="zone.name"
         />
@@ -41,13 +43,13 @@
 
     <div v-else-if="loading" class="screen-state">
       <span class="spinner" aria-hidden="true"></span>
-      <p>Loading display configuration…</p>
+      <p>{{ t(locale, 'loadingDisplay') }}</p>
     </div>
 
     <div v-else class="screen-state error">
       <div class="state-icon" aria-hidden="true">⚠️</div>
-      <p>Display configuration unavailable</p>
-      <span>{{ errorDetail }} Retrying every 60 seconds.</span>
+      <p>{{ t(locale, 'displayUnavailable') }}</p>
+      <span>{{ errorDetail }} {{ t(locale, 'retrying') }}</span>
     </div>
   </div>
 </template>
@@ -59,7 +61,9 @@ import MediaZone from '../components/MediaZone.vue';
 import ServiceScreen from '../components/ServiceScreen.vue';
 import api from '../api';
 import { usePolling } from '../composables/usePolling';
+import { t } from '../i18n';
 
+const CACHE_PREFIX = 'smart-screen:config:';
 const route = useRoute();
 
 const config = ref(null);
@@ -67,7 +71,6 @@ const loading = ref(true);
 const configError = ref(false);
 const errorDetail = ref('The configured device may not exist.');
 const online = ref(null);
-const deviceKey = ref(normalizeKey(route.query.device));
 
 let healthTimer = null;
 let stopped = false;
@@ -79,11 +82,41 @@ function normalizeKey(value) {
   return /^[a-z0-9][a-z0-9-]{1,63}$/.test(key) ? key : 'lobby-main';
 }
 
+const deviceKey = computed(() => normalizeKey(route.query.device));
+const locale = computed(() => config.value?.service?.locale || 'en-GB');
+
+function cacheKey(key) {
+  return `${CACHE_PREFIX}${key}`;
+}
+
+function restoreCached(key) {
+  try {
+    const raw = localStorage.getItem(cacheKey(key));
+    if (!raw) return false;
+    const cached = JSON.parse(raw);
+    if (!cached?.layout?.zones) return false;
+    config.value = cached;
+    loading.value = false;
+    return true;
+  } catch (error) {
+    console.warn('[display] could not read cached configuration:', error.message);
+    return false;
+  }
+}
+
+function saveCached(key, value) {
+  try {
+    localStorage.setItem(cacheKey(key), JSON.stringify(value));
+  } catch (error) {
+    console.warn('[display] could not cache configuration:', error.message);
+  }
+}
+
 const statusLabel = computed(() => {
-  if (configError.value) return 'Display Offline · Retrying';
-  if (online.value === true) return 'System Online';
-  if (online.value === false) return 'System Offline · Retrying';
-  return 'Connecting…';
+  if (configError.value) return t(locale.value, 'displayOffline');
+  if (online.value === true) return t(locale.value, 'systemOnline');
+  if (online.value === false) return t(locale.value, 'systemOffline');
+  return t(locale.value, 'connecting');
 });
 
 const gridStyle = computed(() => {
@@ -110,15 +143,17 @@ function zoneVariant(zone) {
 }
 
 async function loadConfig() {
+  const key = deviceKey.value;
   try {
-    const response = await api.getDisplayConfig(deviceKey.value);
+    const response = await api.getDisplayConfig(key);
     config.value = response.data;
     configError.value = false;
     errorDetail.value = '';
+    saveCached(key, response.data);
   } catch (error) {
     configError.value = true;
     if (error.response?.status === 404) {
-      errorDetail.value = `Device "${deviceKey.value}" is unknown or inactive.`;
+      errorDetail.value = `Device "${key}" is unknown or inactive.`;
     } else if (!error.response) {
       errorDetail.value = 'Cannot reach the server.';
     } else {
@@ -139,11 +174,15 @@ async function probeHealth() {
   }
 }
 
-watch(deviceKey, () => {
+watch(deviceKey, (key) => {
   loading.value = true;
   config.value = null;
+  configError.value = false;
+  restoreCached(key);
   loadConfig();
 });
+
+restoreCached(deviceKey.value);
 
 onMounted(() => {
   probeHealth();

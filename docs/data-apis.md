@@ -8,7 +8,8 @@ English fields. Both providers degrade to demonstration data instead of breaking
 | Method | Path | Query | Response |
 | --- | --- | --- | --- |
 | GET | `/api/data/weather` | `lat`, `lon`, `location` (all optional) | `{ now, location, source, demo, updatedAt }` |
-| GET | `/api/data/metro` | `station` (optional) | `{ station, source, demo, updatedAt, lines[] }` |
+| GET | `/api/data/metro` | `station`, `lines` (optional) | `{ station, source, demo, updatedAt, lines[] }` |
+| GET | `/api/data/metro/lines` | `station` (optional) | `{ station, source, demo, lines:[{ value, label, mode }] }` |
 
 `source` is `open-meteo`, `qweather`, `prim`, `demo`, or `fallback`.
 `demo: true` means the values are fixed demonstration values; the display shows a `DEMO` badge.
@@ -44,6 +45,8 @@ A fallback response also contains a human-readable `warning`.
   "lines": [
     {
       "line": "Line 1",
+      "code": "1",
+      "mode": "Metro",
       "minutes": 3,
       "next": "3m",
       "direction": "La Défense",
@@ -57,6 +60,36 @@ A fallback response also contains a human-readable `warning`.
 The backend keeps the earliest departure per line, sorts by wait time and returns at most
 `TRANSIT_MAX_LINES` lines (default 3). An empty `lines` array is a valid answer when there is no
 service or PRIM has no real-time coverage; the UI shows “No upcoming departures”.
+
+### Per-device settings
+
+The admin **Displays → Service settings** panel stores overrides on each device instead of using
+the global defaults:
+
+| Device field | Effect |
+| --- | --- |
+| `weatherLocation`, `weatherLat`, `weatherLon` | Weather location and coordinates for that screen |
+| `transitStation` | Station name or `stop_area:IDFM:<id>` resolved by PRIM |
+| `transitStationName` | Label shown above the departures |
+| `transitLines` | Selected line codes, for example `["1", "14"]`; empty means no filter |
+| `timezone` | IANA zone used by the clock, default `Europe/Paris` |
+| `locale` | Display language, default `en-GB` |
+
+`GET /api/display/:deviceKey` returns these values in a `service` object:
+
+```json
+{
+  "service": {
+    "weather": { "lat": 48.8566, "lon": 2.3522, "location": "Paris, France" },
+    "transit": { "station": "Gare de Lyon", "stationName": "Gare de Lyon", "lines": ["1", "14"] },
+    "timezone": "Europe/Paris",
+    "locale": "fr-FR"
+  }
+}
+```
+
+The player sends these values as `lat`, `lon`, `location`, `station` and `lines` query parameters.
+`GET /api/data/metro/lines?station=...` returns the selectable lines for the admin picker.
 
 ## PRIM setup
 
@@ -135,4 +168,6 @@ npm test
 
 `test/providers.test.js` covers payload normalization, Paris wall-clock parsing, line filtering,
 PRIM stop-area resolution with the `apikey` header, live mapping with an injected fetch, and the
-no-key fallback. No network access or real token is required for the test suite.
+no-key fallback. `test/api.test.js` additionally covers metro line discovery/filtering and the
+per-device service-settings round trip. No network access or real token is required for the test
+suite.

@@ -60,6 +60,8 @@ CORS_ORIGIN=https://screen.example.com
 - SQLite 和上传目录默认在 `backend/` 下；如需放到数据盘，设置 `DB_PATH`、`UPLOAD_DIR`，
   并确保 `smartscreen` 用户对两个路径都有写权限。
 - 可选演示数据：`sudo -u smartscreen npm run seed`（只在表为空时插入）。
+- 上面的 `WEATHER_*` / `TRANSIT_*` 是全局默认值；每台设备可在 **Admin → Displays →
+  Service settings** 单独设置天气位置、地铁站、线路、时区与语言，不需要改 `.env` 或重启。
 
 启动前检查：
 
@@ -153,6 +155,16 @@ chromium --kiosk --noerrdialogs --disable-infobars --disable-session-crashed-bub
 在管理端 **Displays** 里创建设备并选择版式，然后把这个 URL 配到对应终端。默认设备
 `lobby-main` 使用 `classic` 版式；不带 `?device=` 时也回退到它。设备 key 只能包含小写字母、
 数字和连字符（2–64 位）。
+
+设备级天气/地铁/时区/语言在 **Displays → Service settings** 中设置；未设置的字段回退到
+`backend/.env` 的全局 `WEATHER_*` / `TRANSIT_*`。
+
+### 7.2 离线缓存
+
+展示端把最后一次成功的配置写入 `localStorage`，并使用 `public/sw.js` 缓存 `/uploads/` 与
+`/assets/`。Service worker 只在 HTTPS 或 `http://localhost` 下生效，且每台终端需要至少
+在线访问一次；HTTP 内网部署时配置缓存仍可用，但媒体离线缓存不可用。上线时请优先配置
+HTTPS，尤其公网域名。
 
 ## 8. 备份、升级与回滚
 

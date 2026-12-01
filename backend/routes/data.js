@@ -46,6 +46,25 @@ function weatherCoordinates(query) {
   return { latitude, longitude, location };
 }
 
+function parseLines(value) {
+  const seen = new Set();
+  const lines = [];
+  for (const item of String(value || '').split(',')) {
+    const line = item.trim();
+    if (!line || line.length > 24) continue;
+    const key = line.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    lines.push(line);
+    if (lines.length >= 12) break;
+  }
+  return lines;
+}
+
+function stationQuery(value) {
+  return String(value || '').slice(0, 80).trim() || config.transitStopArea;
+}
+
 router.get('/weather', async (req, res, next) => {
   try {
     const { latitude, longitude, location } = weatherCoordinates(req.query);
@@ -56,12 +75,45 @@ router.get('/weather', async (req, res, next) => {
   }
 });
 
+router.get('/metro/lines', async (req, res, next) => {
+  try {
+    const payload = await getTransit({
+      stationQuery: stationQuery(req.query.station),
+      provider: config.transitProvider,
+      filters: [],
+      maxLines: 20
+    });
+
+    const seen = new Set();
+    const lines = [];
+    for (const line of payload.lines || []) {
+      const value = String(line.code || line.line || '').trim();
+      if (!value || seen.has(value.toLowerCase())) continue;
+      seen.add(value.toLowerCase());
+      lines.push({ value, label: line.line || value, mode: line.mode || '' });
+    }
+
+    res.json({
+      station: payload.station,
+      source: payload.source,
+      demo: payload.demo,
+      lines
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.get('/metro', async (req, res, next) => {
   try {
-    const station = String(req.query.station || '').slice(0, 80).trim();
+    const lines = parseLines(req.query.lines);
     const payload = await getTransit({
-      stationQuery: station || config.transitStopArea,
-      provider: config.transitProvider
+      stationQuery: stationQuery(req.query.station),
+      provider: config.transitProvider,
+      filters: lines,
+      maxLines: lines.length
+        ? Math.min(12, Math.max(config.transitMaxLines, lines.length))
+        : config.transitMaxLines
     });
     res.json(payload);
   } catch (error) {

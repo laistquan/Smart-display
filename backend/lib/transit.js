@@ -104,6 +104,8 @@ function buildLines(departures, { nowMs, filters = [], maxLines = 3 }) {
 
     best.set(key, {
       line: label,
+      code: String(display.code || display.label || '').trim(),
+      mode: String(display.commercial_mode || '').trim(),
       minutes,
       next: `${minutes}m`,
       direction: display.direction || '',
@@ -115,17 +117,22 @@ function buildLines(departures, { nowMs, filters = [], maxLines = 3 }) {
   return [...best.values()].sort((a, b) => a.minutes - b.minutes).slice(0, maxLines);
 }
 
-function demoMetro(station, source = 'demo', warning) {
+function demoMetro(station, source = 'demo', warning, { filters = [], maxLines = 3 } = {}) {
+  const allLines = [
+    { line: 'Line 1', code: '1', mode: 'Metro', next: '2m', minutes: 2 },
+    { line: 'Line 14', code: '14', mode: 'Metro', next: '6m', minutes: 6 },
+    { line: 'RER A', code: 'A', mode: 'RER', next: '12m', minutes: 12 }
+  ];
+  const lines = allLines
+    .filter((line) => lineMatches({ label: line.line, code: line.code, commercial_mode: line.mode }, line.line, filters))
+    .slice(0, maxLines);
+
   const payload = {
     station,
     source,
     demo: true,
     updatedAt: new Date().toISOString(),
-    lines: [
-      { line: 'Line 1', next: '2m', minutes: 2 },
-      { line: 'Line 14', next: '6m', minutes: 6 },
-      { line: 'RER A', next: '12m', minutes: 12 }
-    ]
+    lines
   };
   if (warning) payload.warning = warning;
   return payload;
@@ -194,9 +201,12 @@ async function getTransit({
 } = {}) {
   const fallbackName = config.transitStationName || stationQuery || 'Paris';
 
-  if (provider === 'demo') return demoMetro(fallbackName);
+  if (provider === 'demo') return demoMetro(fallbackName, 'demo', null, { filters, maxLines });
   if (!apiKey) {
-    return demoMetro(fallbackName, 'demo', 'PRIM_API_KEY is not configured; showing demo departures.');
+    return demoMetro(fallbackName, 'demo', 'PRIM_API_KEY is not configured; showing demo departures.', {
+      filters,
+      maxLines
+    });
   }
 
   const cacheKey = [stationQuery, filters.join(','), maxLines].join('|');
@@ -227,7 +237,10 @@ async function getTransit({
       return payload;
     } catch (error) {
       console.warn(`[transit] live departures failed: ${error.message}`);
-      return demoMetro(fallbackName, 'fallback', 'Live transit data is unavailable; showing demo departures.');
+      return demoMetro(fallbackName, 'fallback', 'Live transit data is unavailable; showing demo departures.', {
+        filters,
+        maxLines
+      });
     } finally {
       inflight.delete(cacheKey);
     }

@@ -3,6 +3,7 @@ const db = require('../db');
 const adminAuth = require('../middleware/auth');
 const { HttpError } = require('../middleware/errors');
 const { DEFAULT_DEVICE_KEY } = require('../lib/display');
+const { parseTransitLines, parseDeviceServiceSettings } = require('../lib/device-settings');
 
 const router = express.Router();
 const KEY_PATTERN = /^[a-z0-9][a-z0-9-]{1,63}$/;
@@ -33,6 +34,20 @@ function serializeDevice(row) {
     layoutId: row.layout_id,
     layoutName: row.layout_name,
     active: Boolean(row.active),
+    service: {
+      weather: {
+        lat: row.weather_lat ?? null,
+        lon: row.weather_lon ?? null,
+        location: row.weather_location || ''
+      },
+      transit: {
+        station: row.transit_station || '',
+        stationName: row.transit_station_name || '',
+        lines: parseTransitLines(row.transit_lines)
+      },
+      timezone: row.timezone || 'Europe/Paris',
+      locale: row.locale || 'en-GB'
+    },
     createdAt: row.created_at,
     updatedAt: row.updated_at
   };
@@ -76,14 +91,32 @@ router.post('/', adminAuth, (req, res, next) => {
       throw new HttpError(400, 'A valid layout is required.');
     }
 
+    const settings = parseDeviceServiceSettings(req.body);
+
     let info;
     try {
       info = db
         .prepare(
-          `INSERT INTO devices (device_key, name, location, layout_id, active)
-           VALUES (?, ?, ?, ?, 1)`
+          `INSERT INTO devices
+             (device_key, name, location, layout_id, active,
+              weather_lat, weather_lon, weather_location,
+              transit_station, transit_station_name, transit_lines, timezone, locale)
+           VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
-        .run(key, name, location, layoutId);
+        .run(
+          key,
+          name,
+          location,
+          layoutId,
+          settings.weather_lat,
+          settings.weather_lon,
+          settings.weather_location,
+          settings.transit_station,
+          settings.transit_station_name,
+          settings.transit_lines,
+          settings.timezone,
+          settings.locale
+        );
     } catch (error) {
       if (String(error.code).includes('SQLITE_CONSTRAINT')) {
         throw new HttpError(409, `A device with key "${key}" already exists.`);
@@ -132,13 +165,32 @@ router.put('/:id', adminAuth, (req, res, next) => {
       throw new HttpError(400, 'A valid layout is required.');
     }
 
+    const settings = parseDeviceServiceSettings(req.body, existing);
+
     try {
       db.prepare(
         `UPDATE devices
          SET device_key = ?, name = ?, location = ?, layout_id = ?, active = ?,
-             updated_at = CURRENT_TIMESTAMP
+             weather_lat = ?, weather_lon = ?, weather_location = ?,
+             transit_station = ?, transit_station_name = ?, transit_lines = ?,
+             timezone = ?, locale = ?, updated_at = CURRENT_TIMESTAMP
          WHERE id = ?`
-      ).run(key, name, location, layoutId, active ? 1 : 0, id);
+      ).run(
+        key,
+        name,
+        location,
+        layoutId,
+        active ? 1 : 0,
+        settings.weather_lat,
+        settings.weather_lon,
+        settings.weather_location,
+        settings.transit_station,
+        settings.transit_station_name,
+        settings.transit_lines,
+        settings.timezone,
+        settings.locale,
+        id
+      );
     } catch (error) {
       if (String(error.code).includes('SQLITE_CONSTRAINT')) {
         throw new HttpError(409, `A device with key "${key}" already exists.`);

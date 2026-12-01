@@ -2,14 +2,14 @@
   <div :class="['media-zone', `variant-${variant}`]">
     <div v-if="failed" class="zone-empty">
       <div class="empty-icon" aria-hidden="true">⚠️</div>
-      <p>Media unavailable</p>
-      <span>The display will retry automatically.</span>
+      <p>{{ t(locale, 'mediaUnavailable') }}</p>
+      <span>{{ t(locale, 'mediaRetry') }}</span>
     </div>
 
     <div v-else-if="items.length === 0" class="zone-empty">
       <div class="empty-icon" aria-hidden="true">🖼️</div>
-      <p>No media assigned</p>
-      <span>Add items to this zone in the Displays tab.</span>
+      <p>{{ t(locale, 'noMedia') }}</p>
+      <span>{{ t(locale, 'noMediaHint') }}</span>
     </div>
 
     <div v-else class="media-frame">
@@ -34,7 +34,7 @@
         @error="handleMediaError"
       />
 
-      <div v-if="variant === 'ad'" class="ad-badge">ADVERTISEMENT</div>
+      <div v-if="variant === 'ad'" class="ad-badge">{{ t(locale, 'advertisement') }}</div>
       <div v-if="current.title && variant !== 'ad'" class="media-caption">
         <h2>{{ current.title }}</h2>
       </div>
@@ -51,11 +51,13 @@
 
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { t } from '../i18n';
 
 const props = defineProps({
   items: { type: Array, default: () => [] },
   zone: { type: Object, default: () => ({}) },
-  variant: { type: String, default: 'default' }
+  variant: { type: String, default: 'default' },
+  locale: { type: String, default: 'en-GB' }
 });
 
 const fileBaseUrl = import.meta.env.VITE_UPLOADS_BASE_URL || '';

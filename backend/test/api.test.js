@@ -169,6 +169,84 @@ test('default display resolves the classic three-zone layout', async () => {
   assert.ok(Array.isArray(culture.playlist.items));
 });
 
+test('metro line discovery and filtering support the admin line picker', async () => {
+  const discovery = await fetch(`${baseUrl}/api/data/metro/lines`);
+  assert.equal(discovery.status, 200);
+  const body = await discovery.json();
+  assert.equal(body.demo, true);
+  assert.equal(body.station, 'Gare de Lyon');
+  assert.ok(Array.isArray(body.lines));
+  assert.deepEqual(
+    body.lines.map((line) => line.value),
+    ['1', '14', 'A']
+  );
+  assert.ok(body.lines.every((line) => line.label && line.mode));
+
+  const filtered = await (await fetch(`${baseUrl}/api/data/metro?lines=1`)).json();
+  assert.equal(filtered.demo, true);
+  assert.ok(filtered.lines.length >= 1);
+  assert.ok(filtered.lines.every((line) => line.code === '1'));
+});
+
+test('device service settings are stored and published in the display config', async () => {
+  const response = await fetch(`${baseUrl}/api/devices/1`, {
+    method: 'PUT',
+    headers: { Authorization: auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      weatherLocation: 'Lyon, France',
+      weatherLat: 45.764,
+      weatherLon: 4.8357,
+      transitStation: 'Gare Part-Dieu',
+      transitStationName: 'Part-Dieu',
+      transitLines: ['1', '14'],
+      timezone: 'Europe/Paris',
+      locale: 'fr-FR'
+    })
+  });
+  assert.equal(response.status, 200);
+  const device = await response.json();
+  assert.equal(device.service.weather.location, 'Lyon, France');
+  assert.equal(device.service.weather.lat, 45.764);
+  assert.deepEqual(device.service.transit.lines, ['1', '14']);
+  assert.equal(device.service.locale, 'fr-FR');
+
+  const config = await (await fetch(`${baseUrl}/api/display`)).json();
+  assert.equal(config.service.weather.location, 'Lyon, France');
+  assert.equal(config.service.transit.stationName, 'Part-Dieu');
+  assert.deepEqual(config.service.transit.lines, ['1', '14']);
+  assert.equal(config.service.timezone, 'Europe/Paris');
+
+  const halfCoordinates = await fetch(`${baseUrl}/api/devices/1`, {
+    method: 'PUT',
+    headers: { Authorization: auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ weatherLat: 48.85, weatherLon: null })
+  });
+  assert.equal(halfCoordinates.status, 400);
+  assert.match((await halfCoordinates.json()).error, /together/i);
+
+  const badTimezone = await fetch(`${baseUrl}/api/devices/1`, {
+    method: 'PUT',
+    headers: { Authorization: auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ timezone: 'Not/AZone' })
+  });
+  assert.equal(badTimezone.status, 400);
+
+  await fetch(`${baseUrl}/api/devices/1`, {
+    method: 'PUT',
+    headers: { Authorization: auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      weatherLocation: '',
+      weatherLat: null,
+      weatherLon: null,
+      transitStation: '',
+      transitStationName: '',
+      transitLines: [],
+      timezone: 'Europe/Paris',
+      locale: 'en-GB'
+    })
+  });
+});
+
 test('a device can use a different layout and an ordered mixed playlist', async () => {
   const contentResponse = await upload('/api/content', PNG_1X1, 'branch-wall.png', 'image/png', {
     title: 'Branch wall'

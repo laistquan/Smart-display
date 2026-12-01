@@ -25,7 +25,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import api from '../api';
 
@@ -34,6 +34,17 @@ const username = ref('');
 const password = ref('');
 const errorMsg = ref('');
 const isLoading = ref(false);
+
+onMounted(async () => {
+  if (!sessionStorage.getItem('auth_user') || !sessionStorage.getItem('auth_pass')) return;
+  try {
+    await api.checkAuth();
+    router.replace('/admin');
+  } catch {
+    sessionStorage.removeItem('auth_user');
+    sessionStorage.removeItem('auth_pass');
+  }
+});
 
 const handleLogin = async () => {
   errorMsg.value = '';

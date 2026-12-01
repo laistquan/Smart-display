@@ -1,12 +1,14 @@
 const db = require('../db');
+const config = require('../config');
+const { parseTransitLines } = require('./device-settings');
 
 const DEFAULT_DEVICE_KEY = 'lobby-main';
 
 function getDevice(deviceKey) {
   return db
     .prepare(
-      `SELECT d.id, d.device_key, d.name, d.location, d.active,
-              l.id AS layout_id, l.name AS layout_name, l.columns, l.rows, l.is_default
+      `SELECT d.*,
+              l.name AS layout_name, l.columns, l.rows, l.is_default
        FROM devices d
        JOIN layouts l ON l.id = d.layout_id
        WHERE d.device_key = ? AND d.active = 1`
@@ -94,6 +96,20 @@ function buildDisplayConfig(deviceKey) {
       rows: device.rows,
       isDefault: Boolean(device.is_default),
       zones
+    },
+    service: {
+      weather: {
+        lat: device.weather_lat ?? config.weatherLat,
+        lon: device.weather_lon ?? config.weatherLon,
+        location: device.weather_location || config.weatherLocation
+      },
+      transit: {
+        station: device.transit_station || config.transitStopArea,
+        stationName: device.transit_station_name || config.transitStationName || '',
+        lines: parseTransitLines(device.transit_lines)
+      },
+      timezone: device.timezone || 'Europe/Paris',
+      locale: device.locale || 'en-GB'
     },
     serverTime: new Date().toISOString()
   };

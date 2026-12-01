@@ -227,6 +227,96 @@
           </select>
         </div>
 
+        <div class="service-settings">
+          <div class="service-settings-header">
+            <div>
+              <h3>Service settings</h3>
+              <p>Weather location, metro lines, time zone and display language for this device.</p>
+            </div>
+            <button
+              class="btn-primary small"
+              :disabled="savingService"
+              @click="saveServiceSettings"
+            >
+              {{ savingService ? 'Saving…' : 'Save service settings' }}
+            </button>
+          </div>
+
+          <div class="settings-grid">
+            <label class="field">
+              <span>Weather location label</span>
+              <input v-model="serviceForm.weatherLocation" placeholder="Paris, France" />
+            </label>
+            <label class="field">
+              <span>Latitude</span>
+              <input v-model="serviceForm.weatherLat" type="number" step="any" placeholder="48.8566" />
+            </label>
+            <label class="field">
+              <span>Longitude</span>
+              <input v-model="serviceForm.weatherLon" type="number" step="any" placeholder="2.3522" />
+            </label>
+            <label class="field">
+              <span>Metro station</span>
+              <input v-model="serviceForm.transitStation" placeholder="Gare de Lyon or stop_area:IDFM:71364" />
+            </label>
+            <label class="field">
+              <span>Station label on screen</span>
+              <input v-model="serviceForm.transitStationName" placeholder="Gare de Lyon" />
+            </label>
+            <label class="field">
+              <span>Time zone</span>
+              <input v-model="serviceForm.timezone" list="timezone-options" placeholder="Europe/Paris" />
+              <datalist id="timezone-options">
+                <option value="Europe/Paris"></option>
+                <option value="Europe/London"></option>
+                <option value="Europe/Brussels"></option>
+                <option value="Europe/Madrid"></option>
+                <option value="Europe/Berlin"></option>
+                <option value="America/New_York"></option>
+                <option value="Asia/Shanghai"></option>
+                <option value="UTC"></option>
+              </datalist>
+            </label>
+            <label class="field">
+              <span>Display language</span>
+              <select v-model="serviceForm.locale">
+                <option value="en-GB">English</option>
+                <option value="fr-FR">Français</option>
+                <option value="zh-CN">中文</option>
+                <option value="de-DE">Deutsch</option>
+                <option value="es-ES">Español</option>
+              </select>
+            </label>
+          </div>
+          <p class="form-hint">
+            Latitude and longitude must be set together. Leave both empty to use the server default.
+          </p>
+
+          <div class="line-picker">
+            <div class="line-picker-header">
+              <div>
+                <strong>Metro lines to display</strong>
+                <span>Select none to show the next departures for all lines.</span>
+              </div>
+              <button class="btn-secondary small" :disabled="loadingLines" @click="loadAvailableLines">
+                {{ loadingLines ? 'Loading…' : 'Load lines' }}
+              </button>
+            </div>
+            <p v-if="linesError" class="line-error">{{ linesError }}</p>
+            <div v-else-if="availableLines.length" class="line-options">
+              <label v-for="line in availableLines" :key="line.value" class="line-option">
+                <input v-model="serviceForm.transitLines" type="checkbox" :value="line.value" />
+                <span>{{ line.label }}</span>
+                <em v-if="line.mode">{{ line.mode }}</em>
+              </label>
+            </div>
+            <p v-else class="form-hint">
+              Click “Load lines” to discover the lines serving this station. Demo mode lists Line 1,
+              Line 14 and RER A.
+            </p>
+          </div>
+        </div>
+
         <p v-if="mediaZones.length === 0" class="empty-state">
           This layout has no media zones. Pick another layout for the device.
         </p>
@@ -326,6 +416,11 @@ const savingZone = ref(null);
 const selectedDeviceId = ref(null);
 const zoneDrafts = ref({});
 const addSelection = reactive({});
+const serviceForm = ref(emptyServiceForm());
+const availableLines = ref([]);
+const linesError = ref('');
+const loadingLines = ref(false);
+const savingService = ref(false);
 
 const selectedDevice = computed(
   () => devices.value.find((device) => device.id === selectedDeviceId.value) || null
@@ -425,6 +520,108 @@ function syncZoneDrafts() {
     nextDrafts[zone.id] = mapItems(zone.playlist?.items);
   }
   zoneDrafts.value = nextDrafts;
+  syncServiceForm();
+}
+
+function emptyServiceForm() {
+  return {
+    weatherLocation: '',
+    weatherLat: '',
+    weatherLon: '',
+    transitStation: '',
+    transitStationName: '',
+    transitLines: [],
+    timezone: 'Europe/Paris',
+    locale: 'en-GB'
+  };
+}
+
+function syncServiceForm() {
+  const device = selectedDevice.value;
+  const service = device?.service || {};
+  serviceForm.value = {
+    weatherLocation: service.weather?.location || '',
+    weatherLat: service.weather?.lat ?? '',
+    weatherLon: service.weather?.lon ?? '',
+    transitStation: service.transit?.station || '',
+    transitStationName: service.transit?.stationName || '',
+    transitLines: [...(service.transit?.lines || [])],
+    timezone: service.timezone || 'Europe/Paris',
+    locale: service.locale || 'en-GB'
+  };
+  availableLines.value = [];
+  linesError.value = '';
+}
+
+function numberOrNull(value) {
+  if (value === '' || value === null || value === undefined) return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+async function loadAvailableLines() {
+  loadingLines.value = true;
+  linesError.value = '';
+  try {
+    const station = serviceForm.value.transitStation.trim();
+    const response = await api.getTransitLines(station ? { station } : {});
+    availableLines.value = Array.isArray(response.data?.lines) ? response.data.lines : [];
+    if (!availableLines.value.length) {
+      linesError.value = 'No lines found for this station. Check the station name or API key.';
+    }
+  } catch (error) {
+    console.error('Load metro lines error:', error);
+    linesError.value = `Could not load lines: ${errorMessage(error)}`;
+  } finally {
+    loadingLines.value = false;
+  }
+}
+
+async function saveServiceSettings() {
+  if (!selectedDevice.value) return;
+
+  const latitude = numberOrNull(serviceForm.value.weatherLat);
+  const longitude = numberOrNull(serviceForm.value.weatherLon);
+  const latitudeText = String(serviceForm.value.weatherLat ?? '').trim();
+  const longitudeText = String(serviceForm.value.weatherLon ?? '').trim();
+  if ((latitudeText && latitude === null) || (longitudeText && longitude === null)) {
+    setNotice('error', 'Latitude and longitude must be numbers.');
+    return;
+  }
+  if ((latitude === null) !== (longitude === null)) {
+    setNotice('error', 'Latitude and longitude must be provided together.');
+    return;
+  }
+  if (latitude !== null && (latitude < -90 || latitude > 90)) {
+    setNotice('error', 'Latitude must be between -90 and 90.');
+    return;
+  }
+  if (longitude !== null && (longitude < -180 || longitude > 180)) {
+    setNotice('error', 'Longitude must be between -180 and 180.');
+    return;
+  }
+
+  savingService.value = true;
+  try {
+    await api.updateDevice(selectedDevice.value.id, {
+      weatherLocation: serviceForm.value.weatherLocation.trim(),
+      weatherLat: latitude,
+      weatherLon: longitude,
+      transitStation: serviceForm.value.transitStation.trim(),
+      transitStationName: serviceForm.value.transitStationName.trim(),
+      transitLines: serviceForm.value.transitLines,
+      timezone: serviceForm.value.timezone.trim() || 'Europe/Paris',
+      locale: serviceForm.value.locale
+    });
+    setNotice('success', 'Service settings saved. Players update within 60 seconds.');
+    await fetchDisplays();
+    await loadAvailableLines();
+  } catch (error) {
+    console.error('Save service settings error:', error);
+    setNotice('error', `Could not save service settings: ${errorMessage(error)}`);
+  } finally {
+    savingService.value = false;
+  }
 }
 
 function handleContentFile(event) {
@@ -974,6 +1171,139 @@ td {
   margin: 0;
   color: #666;
   font-size: 13px;
+}
+
+.service-settings {
+  margin-bottom: 20px;
+  padding: 18px;
+  border: 1px solid #dfe5ec;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.service-settings-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.service-settings-header h3 {
+  margin: 0 0 4px;
+  color: #1a1f3a;
+  font-size: 16px;
+}
+
+.service-settings-header p {
+  margin: 0;
+  color: #666;
+  font-size: 13px;
+}
+
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: #445;
+}
+
+.field input,
+.field select {
+  height: 38px;
+  padding: 7px 9px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 13px;
+}
+
+.line-picker {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #e3e8ee;
+}
+
+.line-picker-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 10px;
+}
+
+.line-picker-header strong {
+  display: block;
+  color: #1a1f3a;
+  font-size: 14px;
+  margin-bottom: 2px;
+}
+
+.line-picker-header span {
+  color: #777;
+  font-size: 12px;
+}
+
+.line-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.line-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid #d4dce5;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.line-option em {
+  color: #8892a4;
+  font-size: 11px;
+  font-style: normal;
+}
+
+.line-error {
+  margin: 0;
+  color: #c62828;
+  font-size: 13px;
+}
+
+.btn-secondary {
+  padding: 8px 14px;
+  border: 1px solid #c8d1dc;
+  border-radius: 6px;
+  background: #fff;
+  color: #1a1f3a;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.btn-secondary:hover {
+  background: #eef3f9;
+}
+
+.btn-secondary:disabled {
+  color: #999;
+  cursor: not-allowed;
+}
+
+.btn-secondary.small {
+  height: 34px;
+  padding: 6px 12px;
 }
 
 .zone-card {

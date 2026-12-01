@@ -4,11 +4,13 @@ A full-stack digital-signage dashboard for corporate lobbies. It shows company c
 live employee services (clock, weather, metro) and advertisements on one screen, with a
 password-protected admin panel for media, devices and playlist management.
 
-**Current status: live data (`1.7.0`).** The display is driven by a
+**Current status: per-device services (`1.8.0`).** The display is driven by a
 `device → layout → zones → playlist → media` model. The default `lobby-main` device uses the
 `classic` layout, which reproduces the original three-zone screen, so existing installations keep
 their visual after the migration. Custom layouts can be created and previewed in the admin UI.
 Weather is live through Open-Meteo; metro/RER is live through PRIM when `PRIM_API_KEY` is set.
+Each device can choose its own weather location, metro station, displayed lines, time zone and
+language.
 
 ## What works today
 
@@ -18,23 +20,24 @@ Weather is live through Open-Meteo; metro/RER is live through PRIM when `PRIM_AP
 | Layouts | Five read-only presets plus custom layouts created from a grid, with a live zone preview |
 | Zones | CSS Grid zones with numeric coordinates; each `media` (playlist) or `service` (clock, weather, metro); overlap and bounds are validated |
 | Playlists | Ordered mixed content/ad items, per-zone image duration (3–300 s); videos play to the end |
-| Devices | Multiple device keys share one deployment; each key has its own layout and URL |
+| Devices | Multiple device keys share one deployment; each key has its own layout, service settings and URL |
 | Culture/media | Images rotate on their configured duration; video ends trigger the next item; title overlay |
-| Services | Live clock/date, live weather (Open-Meteo by default, QWeather optional), live Paris metro/RER via PRIM (demo fallback), source badges |
+| Services | Per-device clock/date, weather location, metro station and line selection, time zone and language; live providers with demo fallback |
 | Ads | JPG/PNG/GIF images; assign ads to any media zone; 8 s default duration |
-| Admin `/admin` | Basic Auth, media/ad libraries, layout editor, device creation, inline layout change, playlist editor |
+| Admin `/admin` | Basic Auth, media/ad libraries, layout editor, device creation, service settings and metro line picker, inline layout change, playlist editor |
 | Freshness | Display polls its configuration every 60 s; no manual refresh needed |
+| Offline | Last good config is cached in `localStorage`; a service worker caches uploaded media and app assets |
 | Reliability | Health probe drives the status dot; API failures keep the last good config |
 | Upload safety | Extension + declared MIME + magic-byte checks, UUID filenames, UTF-8 original names |
-| Tests | 23 tests: 15 API tests (`backend/test/api.test.js`) + 8 provider tests (`backend/test/providers.test.js`) |
+| Tests | 25 tests: 17 API tests (`backend/test/api.test.js`) + 8 provider tests (`backend/test/providers.test.js`) |
 
 ### Known limitations (planned, not bugs)
 
 - Layouts are edited through numeric grid coordinates; there is no drag-and-drop designer yet.
 - Built-in layouts are read-only. Duplicate one to change its name, dimensions or zones.
 - No scheduling or day-parting: a playlist is the same all day.
-- A `service` zone is the shared weather/metro/clock widget; it is not configurable per device
-  beyond appearing or not in the selected layout.
+- Service settings are per device, not per zone: every `service` zone on a device shares the same
+  weather location, metro station and clock.
 - Ads are images only. Content can be JPG/PNG/GIF/MP4.
 - Weather is live by default through Open-Meteo. QWeather remains an optional provider.
 - Metro/RER is live only when `PRIM_API_KEY` is set; otherwise the service zone shows demo
@@ -72,7 +75,8 @@ device (device_key) ──► layout (columns × rows)
 - The default device is `lobby-main` on layout `classic`.
 - Every screen opens `http://host/display?device=KEY`; without the query it uses `lobby-main`.
 - A media zone can mix content and ads, reorder them, and set each image's duration.
-- Service zones render the shared `ServiceScreen` widget; they have no playlist.
+- Service zones render the shared `ServiceScreen` widget with the device's weather, transit,
+  time-zone and language settings; they have no playlist.
 
 ## Requirements
 
@@ -127,9 +131,11 @@ the backend `PORT`, update `frontend/vite.config.js` accordingly.
    Built-in presets are read-only — use **Duplicate** to change one.
 3. Open the **Displays** tab and add a display (key, name, location, layout).
 4. Open the player URL shown in the table on that screen.
-5. Select the display in the zone editor, add media to each media zone, reorder, set durations,
-   and click **Save zone**.
-6. The player picks up the change within 60 seconds.
+5. Select the display in **Service settings**: set the weather location/coordinates, metro station,
+   time zone and language. Click **Load lines**, tick the metro/RER lines to show, and save. Leave
+   all lines unticked to show the next departures for every line.
+6. In the zone editor, add media to each media zone, reorder, set durations, and click **Save zone**.
+7. The player picks up the change within 60 seconds.
 
 Existing culture items and ads are copied into the `classic` playlists by migration 003, so an
 upgraded installation keeps showing its previous content without extra work.
@@ -156,9 +162,14 @@ per request with `?lat=...&lon=...`. Set `WEATHER_PROVIDER=demo` for a fixed dem
 The backend sends `apikey: <token>` (the PRIM header, not a Bearer token), caches departures for
 4 minutes and weather for 10 minutes, and caps upstream calls at 5 s. The default PRIM quota is
 about 5 requests/second and 1,000 requests/day per API, so keep one backend per customer and
-leave the cache enabled. Use `TRANSIT_LINES=1,14,A` to pin the lines shown; otherwise the next
-three unique lines are displayed. Full details and response examples are in
-[docs/data-apis.md](docs/data-apis.md).
+leave the cache enabled.
+
+Per-device overrides are configured in **Admin → Displays → Service settings**. A device can use a
+different weather location, metro station, selected lines, time zone and display language. The
+`WEATHER_*`, `TRANSIT_*` variables remain global defaults for devices without overrides;
+`TRANSIT_LINES=1,14,A` is the default line filter. The admin line picker calls
+`GET /api/data/metro/lines` and stores the selected codes on the device. Full details and response
+examples are in [docs/data-apis.md](docs/data-apis.md).
 
 ## Environment variables
 
@@ -210,12 +221,13 @@ customer domain changes.
 | POST | `/api/ad` | Basic | Multipart upload (`title`, image `file`) |
 | DELETE | `/api/ad/:id` | Basic | Delete row, file and playlist references |
 | GET | `/api/data/weather` | no | Weather; optional `lat`, `lon`, `location`; `demo`/`fallback` flags |
-| GET | `/api/data/metro` | no | Metro/RER departures; optional `station`; `demo`/`fallback` flags |
+| GET | `/api/data/metro` | no | Metro/RER departures; optional `station`, `lines`; `demo`/`fallback` flags |
+| GET | `/api/data/metro/lines` | no | Lines serving a station, for the admin line picker |
 | GET | `/api/display` | no | Config for the default device |
 | GET | `/api/display/:deviceKey` | no | Config for one device (404 if unknown/inactive) |
-| GET | `/api/devices` | Basic | List devices |
-| POST | `/api/devices` | Basic | Create device (`key`, `name`, `location`, `layoutId`) |
-| PUT | `/api/devices/:id` | Basic | Update name/location/layout; default key is protected |
+| GET | `/api/devices` | Basic | List devices, including their service settings |
+| POST | `/api/devices` | Basic | Create device (`key`, `name`, `location`, `layoutId`, optional service fields) |
+| PUT | `/api/devices/:id` | Basic | Update name/location/layout/service settings; default key is protected |
 | DELETE | `/api/devices/:id` | Basic | Delete a non-default device |
 | GET | `/api/layouts` | Basic | Layouts with `isSystem`, zones and playlists |
 | POST | `/api/layouts` | Basic | Create a custom layout (`name`, `columns`, `rows`) |
@@ -241,9 +253,10 @@ npm run build            # production bundle in frontend/dist
 ```
 
 The API suite covers upload validation, auth, legacy CRUD, the classic display contract, mixed
-playlists, device creation/updates/deletion, custom layout/zone editing and built-in read-only
-protection. The provider suite covers Open-Meteo/QWeather normalization, Paris-time departure
-parsing, line filtering, PRIM stop-area resolution and fallback behavior without a key.
+playlists, device creation/updates/deletion, per-device service settings, metro line discovery and
+filtering, custom layout/zone editing and built-in read-only protection. The provider suite covers
+Open-Meteo/QWeather normalization, Paris-time departure parsing, line filtering, PRIM stop-area
+resolution and fallback behavior without a key.
 
 ## Deployment
 
@@ -270,6 +283,7 @@ smart-screen/
 │   ├── lib/uploads.js        # Multer config, MIME/signature checks
 │   ├── middleware/           # auth and JSON error handling
 │   ├── lib/display.js        # device/layout/playlist queries
+│   ├── lib/device-settings.js # per-device weather/transit/timezone/locale validation
 │   ├── lib/layouts.js        # custom layout/zone validation
 │   ├── lib/weather.js        # Open-Meteo/QWeather adapters + cache
 │   ├── lib/transit.js        # PRIM Navitia adapter, stop-area and time parsing
@@ -284,7 +298,9 @@ smart-screen/
 │   ├── src/components/       # MediaZone, LayoutPreview, LayoutEditor, ServiceScreen
 │   ├── src/views/            # Display, Admin, Login
 │   ├── src/composables/      # usePolling
+│   ├── src/i18n.js           # English/French/Chinese/German/Spanish strings
 │   ├── src/api.js            # Axios client
+│   ├── public/sw.js          # offline media and asset cache
 │   └── vite.config.js        # dev proxy
 ├── deploy/                   # Nginx and systemd examples
 ├── docs/                     # requirements, plans, deployment guide

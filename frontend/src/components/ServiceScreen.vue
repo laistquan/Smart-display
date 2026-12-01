@@ -2,7 +2,7 @@
   <div class="service-card">
     <div class="service-section weather-section">
       <div class="section-header">
-        <span class="label">WEATHER</span>
+        <span class="label">{{ t(locale, 'weather') }}</span>
         <span v-if="weather?.demo" class="demo-badge">DEMO</span>
         <span class="icon" aria-hidden="true">☀️</span>
       </div>
@@ -11,10 +11,10 @@
           <div class="temp">{{ weather.now.temp }}°</div>
           <div class="desc">{{ weather.now.text }}</div>
         </div>
-        <div class="humidity">Humidity {{ weather.now.humidity }}%</div>
+        <div class="humidity">{{ t(locale, 'humidity', { value: weather.now.humidity }) }}</div>
       </div>
       <div v-else class="data-empty">
-        {{ weatherError ? 'Weather temporarily unavailable' : 'Loading weather…' }}
+        {{ weatherError ? t(locale, 'weatherUnavailable') : t(locale, 'loadingWeather') }}
       </div>
     </div>
 
@@ -25,11 +25,11 @@
 
     <div class="service-section metro-section">
       <div class="section-header">
-        <span class="label">METRO LIVE</span>
+        <span class="label">{{ t(locale, 'metro') }}</span>
         <span v-if="metro?.demo" class="demo-badge">DEMO</span>
         <span class="icon" aria-hidden="true">🚇</span>
       </div>
-      <div v-if="metro?.station" class="station-name">{{ metro.station }}</div>
+      <div v-if="stationLabel" class="station-name">{{ stationLabel }}</div>
       <div v-if="metro?.lines?.length" class="metro-list">
         <div v-for="line in metro.lines" :key="line.line" class="metro-line">
           <div class="line-name">{{ line.line }}</div>
@@ -40,16 +40,27 @@
         </div>
       </div>
       <div v-else class="data-empty">
-        {{ metroError ? 'Metro data temporarily unavailable' : metro ? 'No upcoming departures' : 'Loading metro data…' }}
+        {{
+          metroError
+            ? t(locale, 'metroUnavailable')
+            : metro
+              ? t(locale, 'noDepartures')
+              : t(locale, 'loadingMetro')
+        }}
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import api from '../api';
 import { usePolling } from '../composables/usePolling';
+import { t } from '../i18n';
+
+const props = defineProps({
+  settings: { type: Object, default: () => ({}) }
+});
 
 const time = ref('');
 const date = ref('');
@@ -58,11 +69,28 @@ const metro = ref(null);
 const weatherError = ref(false);
 const metroError = ref(false);
 
+const locale = computed(() => props.settings?.locale || 'en-GB');
+const timezone = computed(() => props.settings?.timezone || 'Europe/Paris');
+const stationLabel = computed(
+  () => props.settings?.transit?.stationName || metro.value?.station || ''
+);
+const settingsSignature = computed(() => JSON.stringify(props.settings || {}));
+
 function updateClock() {
   const now = new Date();
-  time.value = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  date.value = now
-    .toLocaleDateString('en-GB', { weekday: 'long', month: 'short', day: 'numeric' })
+  time.value = new Intl.DateTimeFormat(locale.value, {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: timezone.value
+  }).format(now);
+  date.value = new Intl.DateTimeFormat(locale.value, {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+    timeZone: timezone.value
+  })
+    .format(now)
     .toUpperCase();
 }
 
@@ -82,9 +110,32 @@ function lineWidth(minutes) {
   return `${Math.max(5, 100 - Math.min(value, 20) * 4)}%`;
 }
 
+function weatherParams() {
+  const settings = props.settings?.weather || {};
+  const lat = settings.lat === null || settings.lat === undefined ? null : Number(settings.lat);
+  const lon = settings.lon === null || settings.lon === undefined ? null : Number(settings.lon);
+  const params = {};
+  if (Number.isFinite(lat) && Number.isFinite(lon)) {
+    params.lat = lat;
+    params.lon = lon;
+  }
+  if (settings.location) params.location = settings.location;
+  return params;
+}
+
+function metroParams() {
+  const settings = props.settings?.transit || {};
+  const params = {};
+  if (settings.station) params.station = settings.station;
+  if (Array.isArray(settings.lines) && settings.lines.length) {
+    params.lines = settings.lines.join(',');
+  }
+  return params;
+}
+
 async function loadWeather() {
   try {
-    const response = await api.getWeather();
+    const response = await api.getWeather(weatherParams());
     weather.value = response.data;
     weatherError.value = false;
   } catch (requestError) {
@@ -95,7 +146,7 @@ async function loadWeather() {
 
 async function loadMetro() {
   try {
-    const response = await api.getMetro();
+    const response = await api.getMetro(metroParams());
     metro.value = response.data;
     metroError.value = false;
   } catch (requestError) {
@@ -113,6 +164,12 @@ onMounted(() => {
 
 onUnmounted(() => {
   clearInterval(clockTimer);
+});
+
+watch(settingsSignature, () => {
+  updateClock();
+  loadWeather();
+  loadMetro();
 });
 
 usePolling(loadWeather, 5 * 60 * 1000);
