@@ -41,12 +41,18 @@
       </template>
     </main>
 
-    <div v-else-if="loading" class="screen-state">
+    <AnnouncementTicker
+      v-if="config && (config.messages || []).length"
+      :items="config.messages"
+      :locale="locale"
+    />
+
+    <div v-if="!config && loading" class="screen-state">
       <span class="spinner" aria-hidden="true"></span>
       <p>{{ t(locale, 'loadingDisplay') }}</p>
     </div>
 
-    <div v-else class="screen-state error">
+    <div v-if="!config && !loading" class="screen-state error">
       <div class="state-icon" aria-hidden="true">⚠️</div>
       <p>{{ t(locale, 'displayUnavailable') }}</p>
       <span>{{ errorDetail }} {{ t(locale, 'retrying') }}</span>
@@ -59,6 +65,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import MediaZone from '../components/MediaZone.vue';
 import ServiceScreen from '../components/ServiceScreen.vue';
+import AnnouncementTicker from '../components/AnnouncementTicker.vue';
 import api from '../api';
 import { usePolling } from '../composables/usePolling';
 import { t } from '../i18n';

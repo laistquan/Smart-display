@@ -4,7 +4,7 @@
       <div class="header-content">
         <div>
           <h1>Admin Dashboard</h1>
-          <p>Manage media, layouts, displays and per-zone playlists. Players refresh within 60 seconds.</p>
+          <p>Manage media, announcements, layouts, displays and per-zone playlists. Players refresh within 60 seconds.</p>
         </div>
         <button class="btn-logout" @click="handleLogout">Logout</button>
       </div>
@@ -21,6 +21,12 @@
       </button>
       <button :class="['tab-btn', { active: currentTab === 'ad' }]" @click="currentTab = 'ad'">
         Ad Library
+      </button>
+      <button
+        :class="['tab-btn', { active: currentTab === 'announcement' }]"
+        @click="currentTab = 'announcement'"
+      >
+        Announcements
       </button>
       <button :class="['tab-btn', { active: currentTab === 'display' }]" @click="currentTab = 'display'">
         Displays
@@ -129,6 +135,118 @@
             </tr>
             <tr v-if="ads.length === 0">
               <td colspan="4" class="empty-state">No ads available.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section v-if="currentTab === 'announcement'" class="module-section">
+      <div class="form-card announcement-form">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="announcement-title">Title</label>
+            <input
+              id="announcement-title"
+              v-model="announcementForm.title"
+              maxlength="120"
+              placeholder="e.g. Office closed on Friday"
+            />
+          </div>
+          <div class="form-group">
+            <label for="announcement-kind">Type</label>
+            <select id="announcement-kind" v-model="announcementForm.kind">
+              <option value="notice">Notice</option>
+              <option value="birthday">Birthday</option>
+              <option value="event">Event</option>
+              <option value="welcome">Welcome</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="announcement-priority">Priority</label>
+            <input
+              id="announcement-priority"
+              v-model.number="announcementForm.priority"
+              type="number"
+              min="-10"
+              max="10"
+            />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="announcement-body">Message</label>
+          <textarea
+            id="announcement-body"
+            v-model="announcementForm.body"
+            maxlength="500"
+            rows="2"
+            placeholder="Short message shown in the ticker"
+          ></textarea>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="announcement-start">Starts</label>
+            <input id="announcement-start" v-model="announcementForm.startsAt" type="datetime-local" />
+          </div>
+          <div class="form-group">
+            <label for="announcement-end">Ends</label>
+            <input id="announcement-end" v-model="announcementForm.endsAt" type="datetime-local" />
+          </div>
+          <label class="checkbox-field">
+            <input v-model="announcementForm.active" type="checkbox" />
+            Active
+          </label>
+        </div>
+
+        <div class="form-actions">
+          <button class="btn-primary" :disabled="savingAnnouncement" @click="saveAnnouncement">
+            {{ savingAnnouncement ? 'Saving…' : editingAnnouncementId ? 'Update Announcement' : 'Publish Announcement' }}
+          </button>
+          <button v-if="editingAnnouncementId" class="btn-secondary" @click="cancelAnnouncementEdit">
+            Cancel
+          </button>
+        </div>
+        <p class="form-hint">
+          Leave the dates empty for an always-on message. All displays in this deployment show the
+          same ticker; active messages appear within 60 seconds.
+        </p>
+      </div>
+
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Status</th>
+              <th>Type</th>
+              <th>Message</th>
+              <th>Window</th>
+              <th>Priority</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="a in announcements" :key="a.id">
+              <td>
+                <span :class="['status-pill', announcementStatus(a).toLowerCase()]">
+                  {{ announcementStatus(a) }}
+                </span>
+              </td>
+              <td>{{ kindLabel(a.kind) }}</td>
+              <td class="announcement-cell">
+                <strong>{{ a.title }}</strong>
+                <div v-if="a.body" class="announcement-body">{{ a.body }}</div>
+              </td>
+              <td class="announcement-window">{{ formatAnnouncementWindow(a) }}</td>
+              <td>{{ a.priority }}</td>
+              <td class="action-buttons">
+                <button class="btn-secondary" @click="editAnnouncement(a)">Edit</button>
+                <button class="btn-danger" @click="deleteAnnouncement(a)">Delete</button>
+              </td>
+            </tr>
+            <tr v-if="announcements.length === 0">
+              <td colspan="6" class="empty-state">No announcements yet.</td>
             </tr>
           </tbody>
         </table>
@@ -402,9 +520,12 @@ const contents = ref([]);
 const ads = ref([]);
 const devices = ref([]);
 const layouts = ref([]);
+const announcements = ref([]);
 const contentForm = ref({ title: '', file: null });
 const adForm = ref({ title: '', file: null });
 const deviceForm = ref({ key: '', name: '', location: '', layoutId: null });
+const announcementForm = ref(emptyAnnouncementForm());
+const editingAnnouncementId = ref(null);
 const contentFileRef = ref(null);
 const adFileRef = ref(null);
 const notice = ref(null);
@@ -412,6 +533,7 @@ const notice = ref(null);
 const isUploadingContent = ref(false);
 const isUploadingAd = ref(false);
 const isCreatingDevice = ref(false);
+const savingAnnouncement = ref(false);
 const savingZone = ref(null);
 const selectedDeviceId = ref(null);
 const zoneDrafts = ref({});
@@ -481,6 +603,146 @@ async function fetchAds() {
   } catch (error) {
     console.error('Failed to fetch ads:', error);
     setNotice('error', `Could not load advertisements: ${errorMessage(error)}`);
+  }
+}
+
+function emptyAnnouncementForm() {
+  return {
+    title: '',
+    body: '',
+    kind: 'notice',
+    priority: 0,
+    startsAt: '',
+    endsAt: '',
+    active: true
+  };
+}
+
+function toLocalInput(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 16);
+}
+
+function formatAnnouncementDate(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit'
+  }).format(date);
+}
+
+function formatAnnouncementWindow(announcement) {
+  const start = formatAnnouncementDate(announcement.startsAt);
+  const end = formatAnnouncementDate(announcement.endsAt);
+  if (!start && !end) return 'Always on';
+  if (start && !end) return `From ${start}`;
+  if (!start && end) return `Until ${end}`;
+  return `${start} → ${end}`;
+}
+
+function announcementStatus(announcement) {
+  if (!announcement.active) return 'Disabled';
+  const now = Date.now();
+  if (announcement.startsAt && now < new Date(announcement.startsAt).getTime()) return 'Scheduled';
+  if (announcement.endsAt && now > new Date(announcement.endsAt).getTime()) return 'Expired';
+  return 'Live';
+}
+
+function kindLabel(kind) {
+  const labels = {
+    notice: 'Notice',
+    birthday: 'Birthday',
+    event: 'Event',
+    welcome: 'Welcome'
+  };
+  return labels[kind] || 'Notice';
+}
+
+async function fetchAnnouncements() {
+  try {
+    const res = await api.getAnnouncements();
+    announcements.value = Array.isArray(res.data) ? res.data : [];
+  } catch (error) {
+    console.error('Failed to fetch announcements:', error);
+    setNotice('error', `Could not load announcements: ${errorMessage(error)}`);
+  }
+}
+
+function editAnnouncement(announcement) {
+  editingAnnouncementId.value = announcement.id;
+  announcementForm.value = {
+    title: announcement.title || '',
+    body: announcement.body || '',
+    kind: announcement.kind || 'notice',
+    priority: Number(announcement.priority) || 0,
+    startsAt: toLocalInput(announcement.startsAt),
+    endsAt: toLocalInput(announcement.endsAt),
+    active: Boolean(announcement.active)
+  };
+}
+
+function cancelAnnouncementEdit() {
+  editingAnnouncementId.value = null;
+  announcementForm.value = emptyAnnouncementForm();
+}
+
+async function saveAnnouncement() {
+  const form = announcementForm.value;
+  if (!form.title.trim()) {
+    setNotice('error', 'Announcement title is required.');
+    return;
+  }
+  if (form.startsAt && form.endsAt && new Date(form.endsAt) <= new Date(form.startsAt)) {
+    setNotice('error', 'The end time must be after the start time.');
+    return;
+  }
+
+  const payload = {
+    title: form.title.trim(),
+    body: form.body.trim(),
+    kind: form.kind,
+    priority: Number(form.priority) || 0,
+    active: Boolean(form.active),
+    startsAt: form.startsAt ? new Date(form.startsAt).toISOString() : null,
+    endsAt: form.endsAt ? new Date(form.endsAt).toISOString() : null
+  };
+
+  savingAnnouncement.value = true;
+  try {
+    if (editingAnnouncementId.value) {
+      await api.updateAnnouncement(editingAnnouncementId.value, payload);
+      setNotice('success', 'Announcement updated. Players refresh within 60 seconds.');
+    } else {
+      await api.createAnnouncement(payload);
+      setNotice('success', 'Announcement published. Players refresh within 60 seconds.');
+    }
+    cancelAnnouncementEdit();
+    await fetchAnnouncements();
+  } catch (error) {
+    console.error('Save announcement error:', error);
+    setNotice('error', `Could not save announcement: ${errorMessage(error)}`);
+  } finally {
+    savingAnnouncement.value = false;
+  }
+}
+
+async function deleteAnnouncement(announcement) {
+  if (!confirm(`Delete announcement “${announcement.title}”?`)) return;
+  try {
+    await api.deleteAnnouncement(announcement.id);
+    if (editingAnnouncementId.value === announcement.id) cancelAnnouncementEdit();
+    setNotice('success', 'Announcement deleted.');
+    await fetchAnnouncements();
+  } catch (error) {
+    console.error('Delete announcement error:', error);
+    setNotice('error', `Could not delete announcement: ${errorMessage(error)}`);
   }
 }
 
@@ -866,7 +1128,7 @@ async function saveZone(zoneId) {
 }
 
 onMounted(async () => {
-  await Promise.all([fetchContents(), fetchAds()]);
+  await Promise.all([fetchContents(), fetchAds(), fetchAnnouncements()]);
   await fetchDisplays();
 });
 </script>
@@ -1171,6 +1433,103 @@ td {
   margin: 0;
   color: #666;
   font-size: 13px;
+}
+
+.announcement-form {
+  display: block;
+}
+
+.announcement-form .form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.announcement-form .form-group {
+  min-width: 160px;
+}
+
+.announcement-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  outline: none;
+  resize: vertical;
+}
+
+.announcement-form textarea:focus {
+  border-color: #1a73e8;
+}
+
+.checkbox-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  color: #555;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.form-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.status-pill {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.status-pill.live {
+  background: #e6f4ea;
+  color: #137333;
+}
+
+.status-pill.scheduled {
+  background: #e8f0fe;
+  color: #1a73e8;
+}
+
+.status-pill.expired,
+.status-pill.disabled {
+  background: #f1f3f4;
+  color: #5f6368;
+}
+
+.announcement-cell {
+  max-width: 420px;
+}
+
+.announcement-body {
+  margin-top: 4px;
+  overflow: hidden;
+  color: #666;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.announcement-window {
+  color: #555;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.action-buttons {
+  display: flex;
+  gap: 8px;
 }
 
 .service-settings {

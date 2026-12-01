@@ -60,6 +60,7 @@ app.use('/api/display', require('./routes/display'));
 app.use('/api/devices', require('./routes/devices'));
 app.use('/api/layouts', require('./routes/layouts'));
 app.use('/api/zones', require('./routes/zones'));
+app.use('/api/announcements', require('./routes/announcements'));
 
 app.use(notFound);
 app.use(errorHandler);

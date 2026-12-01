@@ -23,6 +23,10 @@ export default {
   deleteContent: (id) => api.delete(`/content/${id}`),
   getAds: () => api.get('/ad', { timeout: 8000 }),
   deleteAd: (id) => api.delete(`/ad/${id}`),
+  getAnnouncements: () => api.get('/announcements', { timeout: 8000 }),
+  createAnnouncement: (payload) => api.post('/announcements', payload),
+  updateAnnouncement: (id, payload) => api.put(`/announcements/${id}`, payload),
+  deleteAnnouncement: (id) => api.delete(`/announcements/${id}`),
   getWeather: (params = {}) => api.get('/data/weather', { params, timeout: 5000 }),
   getMetro: (params = {}) => api.get('/data/metro', { params, timeout: 5000 }),
   getTransitLines: (params = {}) =>

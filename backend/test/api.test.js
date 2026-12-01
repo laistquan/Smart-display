@@ -521,3 +521,87 @@ test('built-in layouts are read-only', async () => {
   });
   assert.equal(deleteZone.status, 400);
 });
+
+test('announcements are scheduled, filtered and published to displays', async () => {
+  const createdResponse = await fetch(`${baseUrl}/api/announcements`, {
+    method: 'POST',
+    headers: { Authorization: auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      title: 'Lunch menu update',
+      body: 'Vegetarian option available today.',
+      kind: 'event',
+      priority: 3,
+      active: true
+    })
+  });
+  assert.equal(createdResponse.status, 201);
+  const created = await createdResponse.json();
+  assert.equal(created.title, 'Lunch menu update');
+  assert.equal(created.kind, 'event');
+  assert.equal(created.priority, 3);
+  assert.equal(created.startsAt, null);
+  assert.equal(created.endsAt, null);
+
+  const active = await (await fetch(`${baseUrl}/api/announcements/active`)).json();
+  assert.ok(active.some((item) => item.id === created.id));
+
+  const display = await (await fetch(`${baseUrl}/api/display`)).json();
+  assert.ok(display.messages.some((item) => item.id === created.id));
+
+  const futureStart = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+  const futureEnd = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
+  const scheduledResponse = await fetch(`${baseUrl}/api/announcements`, {
+    method: 'POST',
+    headers: { Authorization: auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      title: 'Tomorrow event',
+      kind: 'event',
+      startsAt: futureStart,
+      endsAt: futureEnd
+    })
+  });
+  assert.equal(scheduledResponse.status, 201);
+  const scheduled = await scheduledResponse.json();
+  const activeAfterSchedule = await (await fetch(`${baseUrl}/api/announcements/active`)).json();
+  assert.equal(activeAfterSchedule.some((item) => item.id === scheduled.id), false);
+
+  const disabledResponse = await fetch(`${baseUrl}/api/announcements/${created.id}`, {
+    method: 'PUT',
+    headers: { Authorization: auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ active: false })
+  });
+  assert.equal(disabledResponse.status, 200);
+  assert.equal((await disabledResponse.json()).active, false);
+
+  const missingTitle = await fetch(`${baseUrl}/api/announcements`, {
+    method: 'POST',
+    headers: { Authorization: auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ body: 'No title' })
+  });
+  assert.equal(missingTitle.status, 400);
+
+  const badWindow = await fetch(`${baseUrl}/api/announcements`, {
+    method: 'POST',
+    headers: { Authorization: auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      title: 'Bad window',
+      startsAt: futureEnd,
+      endsAt: futureStart
+    })
+  });
+  assert.equal(badWindow.status, 400);
+
+  const invalidId = await fetch(`${baseUrl}/api/announcements/not-a-number`, {
+    method: 'DELETE',
+    headers: { Authorization: auth }
+  });
+  assert.equal(invalidId.status, 400);
+
+  for (const item of [created, scheduled]) {
+    const deleted = await fetch(`${baseUrl}/api/announcements/${item.id}`, {
+      method: 'DELETE',
+      headers: { Authorization: auth }
+    });
+    assert.equal(deleted.status, 200);
+  }
+});

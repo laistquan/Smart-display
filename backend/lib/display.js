@@ -1,6 +1,7 @@
 const db = require('../db');
 const config = require('../config');
 const { parseTransitLines } = require('./device-settings');
+const { listActiveAnnouncements } = require('./announcements');
 
 const DEFAULT_DEVICE_KEY = 'lobby-main';
 
@@ -111,6 +112,7 @@ function buildDisplayConfig(deviceKey) {
       timezone: device.timezone || 'Europe/Paris',
       locale: device.locale || 'en-GB'
     },
+    messages: listActiveAnnouncements(),
     serverTime: new Date().toISOString()
   };
 }
