@@ -178,72 +178,103 @@ usePolling(loadMetro, 5 * 60 * 1000);
 
 <style scoped>
 .service-card {
-  background: #1a1f3a;
-  border-radius: 12px;
-  padding: 18px 22px;
   display: flex;
   flex-direction: column;
   gap: 12px;
   height: 100%;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
-  overflow: hidden;
+  min-height: 0;
 }
 
 .service-section {
-  background: rgba(255, 255, 255, 0.03);
-  border-radius: 8px;
-  padding: 14px;
+  position: relative;
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-height: 0;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: var(--radius-lg);
+  padding: 17px 19px;
+  box-shadow: var(--shadow-lg);
 }
-.weather-section { flex: 1; }
-.metro-section { flex: 1; }
+
+.weather-section {
+  background:
+    radial-gradient(150px 120px at 100% 0%, rgba(255, 255, 255, 0.5), transparent 70%),
+    linear-gradient(145deg, #fff2d2 0%, #ffe3c9 54%, #ffd4c4 100%);
+}
+
+.weather-section::after {
+  position: absolute;
+  top: -46px;
+  right: -36px;
+  width: 134px;
+  height: 134px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.28);
+  content: "";
+}
+
+.metro-section {
+  background: rgba(255, 253, 249, 0.88);
+  backdrop-filter: blur(16px);
+}
 
 .section-header {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-bottom: 9px;
 }
 
 .label {
-  font-size: 11px;
-  letter-spacing: 1.5px;
-  color: #8892b0;
-  font-weight: 600;
+  color: var(--muted-strong);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
 }
 
 .demo-badge {
-  font-size: 9px;
-  letter-spacing: 0.5px;
-  color: #fbbf24;
-  border: 1px solid rgba(251, 191, 36, 0.45);
-  border-radius: 4px;
-  padding: 1px 5px;
+  padding: 2px 7px;
+  border: 1px solid rgba(200, 128, 20, 0.22);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 252, 240, 0.72);
+  color: #a86614;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
 }
 
 .icon {
+  display: grid;
+  width: 33px;
+  height: 33px;
   margin-left: auto;
-  font-size: 18px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.68);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.42);
+  font-size: 17px;
 }
 
 .station-name {
-  font-size: 10px;
-  color: #8892b0;
-  letter-spacing: 0.5px;
-  margin: -4px 0 6px;
-  white-space: nowrap;
+  margin: -5px 0 7px;
   overflow: hidden;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .weather-content {
   display: flex;
+  flex: 1;
   flex-direction: column;
   justify-content: center;
-  flex: 1;
+  min-height: 0;
 }
 
 .temp-row {
@@ -254,101 +285,114 @@ usePolling(loadMetro, 5 * 60 * 1000);
 }
 
 .temp {
-  font-size: 56px;
-  font-weight: 700;
-  line-height: 1;
-  color: #e2e8f0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: clamp(48px, 5.2vw, 68px);
+  font-weight: 750;
+  letter-spacing: -0.07em;
+  line-height: 0.92;
 }
 
 .desc {
-  font-size: 16px;
-  color: #a8b2d1;
-  text-align: right;
   max-width: 120px;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: right;
 }
 
 .humidity {
-  margin-top: 8px;
-  font-size: 13px;
-  color: #8892b0;
+  margin-top: 9px;
+  color: rgba(65, 72, 87, 0.72);
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .clock-section {
-  text-align: right;
-  padding: 0 4px;
-  flex-shrink: 0;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 0 3px;
 }
 
 .time {
-  font-size: 48px;
-  font-weight: 700;
-  letter-spacing: 2px;
-  line-height: 1.1;
-  background: linear-gradient(180deg, #ffffff 0%, #a8b2d1 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: clamp(40px, 4vw, 54px);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.055em;
+  line-height: 1;
 }
 
 .date {
-  font-size: 12px;
-  color: #8892b0;
-  letter-spacing: 1px;
-  margin-top: 2px;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
 }
 
 .metro-list {
   display: flex;
+  flex: 1;
   flex-direction: column;
   justify-content: space-around;
-  flex: 1;
-  gap: 8px;
+  gap: 5px;
+  min-height: 0;
 }
 
 .metro-line {
   display: flex;
   align-items: center;
   gap: 10px;
+  padding: 3px 0;
 }
 
 .line-name {
-  font-size: 14px;
-  color: #e2e8f0;
-  width: 48px;
+  width: 52px;
   flex-shrink: 0;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
 }
 
 .line-bar {
   flex: 1;
-  height: 6px;
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 3px;
+  height: 7px;
   overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: #f0e9df;
 }
 
 .line-fill {
   height: 100%;
-  border-radius: 3px;
-  background: linear-gradient(90deg, #4a9eff, #64ffda);
-  transition: width 0.6s ease;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--coral) 0%, var(--apricot) 100%);
+  transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .line-time {
-  font-size: 13px;
-  color: #64ffda;
-  width: 32px;
-  text-align: right;
+  width: 34px;
   flex-shrink: 0;
+  color: var(--coral-deep);
+  font-size: 12px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 .data-empty {
-  flex: 1;
   display: flex;
+  flex: 1;
   align-items: center;
   justify-content: center;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.55;
   text-align: center;
-  font-size: 12px;
-  color: #8892b0;
-  line-height: 1.5;
 }
 </style>

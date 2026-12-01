@@ -13,6 +13,13 @@
     </div>
 
     <div v-else class="media-frame">
+      <img
+        v-if="!isVideo"
+        class="media-backdrop"
+        :src="fileBaseUrl + current.url"
+        alt=""
+        aria-hidden="true"
+      />
       <video
         v-if="isVideo"
         :key="`${current.id}-video`"
@@ -129,84 +136,123 @@ onUnmounted(clearSlideTimer);
   height: 100%;
   min-height: 0;
   overflow: hidden;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  background: #1a1f3a;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  border-radius: var(--radius-xl);
+  background: #f0ebe2;
+  box-shadow: var(--shadow-xl);
 }
 
 .media-frame {
   position: relative;
   width: 100%;
   height: 100%;
-  background: #0b0e14;
+  background: transparent;
 }
 
 .media-frame img,
 .media-frame video {
+  display: block;
   width: 100%;
   height: 100%;
-  display: block;
   object-fit: contain;
-  background: #0b0e14;
+  background: transparent;
 }
 
-.variant-ad .media-frame img {
-  object-fit: contain;
+.media-frame .media-backdrop {
+  position: absolute;
+  inset: -26px;
+  width: calc(100% + 52px);
+  height: calc(100% + 52px);
+  object-fit: cover;
+  filter: blur(28px) saturate(1.15);
+  opacity: 0.5;
+  transform: scale(1.03);
+}
+
+.media-frame > img:not(.media-backdrop),
+.media-frame > video {
+  position: relative;
+  z-index: 1;
+}
+
+.variant-ad .media-frame {
+  background:
+    radial-gradient(280px 200px at 78% 12%, rgba(255, 255, 255, 0.8), transparent 72%),
+    linear-gradient(145deg, #e9f4ff, #f3ecff);
 }
 
 .media-caption {
   position: absolute;
-  inset: auto 0 0 0;
-  padding: 40px 24px 24px;
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0) 100%);
+  bottom: 20px;
+  left: 20px;
+  z-index: 2;
+  max-width: min(72%, 620px);
+  padding: 11px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.84);
+  border-radius: 16px;
+  background: rgba(255, 253, 249, 0.84);
+  box-shadow: 0 16px 32px -22px rgba(34, 28, 24, 0.45);
+  backdrop-filter: blur(18px);
 }
 
 .media-caption h2 {
   margin: 0;
-  font-size: 28px;
-  font-weight: 600;
-  letter-spacing: 1px;
-  color: #fff;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: clamp(17px, 1.65vw, 24px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .variant-default .media-caption h2 {
-  font-size: 20px;
+  font-size: clamp(16px, 1.5vw, 21px);
 }
 
 .ad-badge {
   position: absolute;
-  top: 14px;
-  right: 14px;
-  padding: 5px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.4);
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.45);
-  color: #e2e8f0;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 1.5px;
+  top: 16px;
+  right: 16px;
+  z-index: 2;
+  padding: 7px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 253, 249, 0.82);
+  box-shadow: var(--shadow-sm);
+  color: var(--ink-soft);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  backdrop-filter: blur(12px);
 }
 
 .progress {
   position: absolute;
-  right: 14px;
-  bottom: 14px;
+  right: 18px;
+  bottom: 16px;
+  z-index: 2;
   display: flex;
   gap: 6px;
+  padding: 6px 8px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 253, 249, 0.66);
+  backdrop-filter: blur(10px);
 }
 
 .progress-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.3);
+  background: rgba(32, 36, 48, 0.24);
 }
 
 .progress-dot.active {
-  background: #4fc3f7;
-  box-shadow: 0 0 6px #4fc3f7;
+  width: 16px;
+  border-radius: var(--radius-pill);
+  background: var(--coral);
 }
 
 .zone-empty {
@@ -215,24 +261,34 @@ onUnmounted(clearSlideTimer);
   align-items: center;
   justify-content: center;
   height: 100%;
-  padding: 24px;
+  padding: 28px;
+  color: var(--muted);
   text-align: center;
-  color: #8892b0;
 }
 
 .empty-icon {
-  margin-bottom: 12px;
-  font-size: 40px;
-  opacity: 0.5;
+  display: grid;
+  width: 58px;
+  height: 58px;
+  margin-bottom: 14px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.84);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.5);
+  font-size: 25px;
 }
 
 .zone-empty p {
-  margin: 0 0 8px;
-  font-size: 18px;
-  color: #e2e8f0;
+  margin: 0 0 7px;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
 }
 
 .zone-empty span {
-  font-size: 13px;
+  font-size: 12px;
+  line-height: 1.6;
 }
 </style>

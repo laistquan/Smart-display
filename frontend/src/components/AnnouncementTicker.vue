@@ -72,53 +72,56 @@ onUnmounted(stop);
 <style scoped>
 .ticker {
   display: flex;
-  flex: 0 0 54px;
+  flex: 0 0 58px;
   align-items: center;
-  gap: 14px;
-  padding: 0 16px;
+  gap: 13px;
+  padding: 0 18px;
   overflow: hidden;
-  border: 1px solid rgba(79, 195, 247, 0.28);
-  border-radius: 10px;
-  background: linear-gradient(90deg, rgba(26, 115, 232, 0.22), rgba(79, 195, 247, 0.04));
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  border-radius: var(--radius-md);
+  background: rgba(255, 253, 249, 0.78);
+  box-shadow: var(--shadow-md);
+  backdrop-filter: blur(18px);
 }
 
 .ticker-label {
   flex: 0 0 auto;
-  padding-right: 12px;
-  border-right: 1px solid rgba(255, 255, 255, 0.12);
-  color: #4fc3f7;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.2em;
+  padding-right: 13px;
+  border-right: 1px solid var(--line);
+  color: var(--coral-deep);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
 }
 
 .ticker-kind {
   flex: 0 0 auto;
-  padding: 4px 8px;
-  border-radius: 999px;
-  font-size: 10px;
-  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 9px;
+  font-weight: 800;
   letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .kind-notice {
-  background: rgba(79, 195, 247, 0.14);
-  color: #81d4fa;
+  background: var(--sky-soft);
+  color: #2368a8;
 }
 
 .kind-birthday {
-  background: rgba(255, 183, 77, 0.16);
-  color: #ffb74d;
+  background: var(--butter);
+  color: #966013;
 }
 
 .kind-event {
-  background: rgba(186, 104, 200, 0.16);
-  color: #ce93d8;
+  background: var(--violet-soft);
+  color: #5b4bc4;
 }
 
 .kind-welcome {
-  background: rgba(129, 199, 132, 0.16);
-  color: #a5d6a7;
+  background: var(--mint-soft);
+  color: #16745b;
 }
 
 .ticker-text {
@@ -136,34 +139,37 @@ onUnmounted(stop);
   flex: 0 0 auto;
   max-width: 55%;
   overflow: hidden;
-  color: #fff;
-  font-size: 15px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   text-overflow: ellipsis;
 }
 
 .ticker-body {
   overflow: hidden;
-  color: #b0bec5;
-  font-size: 14px;
+  color: var(--muted-strong);
+  font-size: 13px;
   text-overflow: ellipsis;
 }
 
 .ticker-dots {
   display: flex;
   flex: 0 0 auto;
-  gap: 6px;
   align-items: center;
+  gap: 5px;
 }
 
 .ticker-dot {
   width: 5px;
   height: 5px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.24);
+  border-radius: var(--radius-pill);
+  background: rgba(32, 36, 48, 0.18);
 }
 
 .ticker-dot.active {
-  background: #4fc3f7;
+  width: 15px;
+  background: var(--coral);
 }
 
 @keyframes ticker-in {

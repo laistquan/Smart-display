@@ -2,8 +2,11 @@
   <div class="display-layout" role="main" aria-label="Smart Enterprise Information Display">
     <header class="top-bar">
       <div class="brand">
-        <span class="logo-icon" aria-hidden="true">◈</span>
-        <span class="brand-name">Smart Enterprise Portal</span>
+        <span class="logo-icon" aria-hidden="true">✦</span>
+        <div class="brand-copy">
+          <span class="brand-name">Smart Enterprise Portal</span>
+          <span class="brand-tagline">Workplace intelligence</span>
+        </div>
         <span v-if="config?.device" class="device-chip">{{ config.device.name }}</span>
       </div>
       <div
@@ -206,91 +209,146 @@ usePolling(loadConfig, 60000);
 
 <style scoped>
 .display-layout {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background-color: #0f111a;
-  color: #fff;
-  padding: 16px;
+  padding: 22px 26px 20px;
   gap: 16px;
   overflow: hidden;
+  color: var(--ink);
+  background:
+    radial-gradient(760px 520px at 4% -12%, rgba(255, 205, 166, 0.58), transparent 62%),
+    radial-gradient(820px 620px at 104% 0%, rgba(190, 225, 255, 0.7), transparent 58%),
+    radial-gradient(740px 540px at 56% 116%, rgba(202, 247, 229, 0.66), transparent 62%);
+}
+
+.display-layout::before {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  content: "";
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), transparent 36%);
+}
+
+.display-layout > * {
+  position: relative;
+  z-index: 1;
 }
 
 .top-bar {
   display: flex;
-  justify-content: space-between;
+  flex: 0 0 58px;
   align-items: center;
-  padding: 0 16px;
-  height: 40px;
-  flex: 0 0 40px;
-  background: rgba(255, 255, 255, 0.03);
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  justify-content: space-between;
+  height: 58px;
+  padding: 0 4px;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 12px;
-  font-size: 18px;
-  font-weight: 600;
-  letter-spacing: 1px;
+  gap: 14px;
+  min-width: 0;
 }
 
 .logo-icon {
-  color: #4fc3f7;
-  font-size: 24px;
+  display: grid;
+  flex: 0 0 auto;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #ff7d56 0%, #ffb26b 100%);
+  box-shadow: 0 16px 30px -16px rgba(255, 107, 74, 0.9);
+  color: #fff;
+  font-size: 23px;
+  line-height: 1;
+}
+
+.brand-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
 }
 
 .brand-name {
-  color: #e2e8f0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  white-space: nowrap;
+}
+
+.brand-tagline {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
 }
 
 .device-chip {
-  padding: 3px 8px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 4px;
-  color: #8892b0;
+  flex: 0 0 auto;
+  margin-left: 4px;
+  padding: 7px 13px;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.58);
+  box-shadow: var(--shadow-sm);
+  color: var(--muted-strong);
   font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.5px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  backdrop-filter: blur(14px);
 }
 
 .status-indicator {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: #8892b0;
+  gap: 9px;
+  padding: 9px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.62);
+  box-shadow: var(--shadow-sm);
+  color: var(--muted-strong);
+  font-size: 12px;
+  font-weight: 600;
+  backdrop-filter: blur(14px);
 }
 
 .dot {
   width: 8px;
   height: 8px;
-  background-color: #10b981;
   border-radius: 50%;
-  box-shadow: 0 0 8px #10b981;
+  background: #2fc98a;
+  box-shadow: 0 0 0 4px rgba(47, 201, 138, 0.16);
   transition: background-color 0.3s ease, box-shadow 0.3s ease;
 }
 
 .status-indicator.checking .dot {
-  background-color: #f59e0b;
-  box-shadow: 0 0 8px #f59e0b;
-}
-
-.status-indicator.offline .dot {
-  background-color: #ef4444;
-  box-shadow: 0 0 8px #ef4444;
+  background: #f0ac3e;
+  box-shadow: 0 0 0 4px rgba(240, 172, 62, 0.16);
 }
 
 .status-indicator.offline {
-  color: #fca5a5;
+  color: #b44a38;
+}
+
+.status-indicator.offline .dot {
+  background: #ec6a52;
+  box-shadow: 0 0 0 4px rgba(236, 106, 82, 0.16);
 }
 
 .main-grid {
   display: grid;
-  gap: 16px;
   flex: 1;
+  gap: 18px;
   min-height: 0;
 }
 
@@ -300,32 +358,45 @@ usePolling(loadConfig, 60000);
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  border-radius: 12px;
-  border: 1px dashed rgba(255, 255, 255, 0.08);
-  color: #8892b0;
+  gap: 12px;
+  border: 1px dashed rgba(32, 36, 48, 0.16);
+  border-radius: var(--radius-xl);
+  background: rgba(255, 253, 249, 0.56);
+  color: var(--muted);
+  text-align: center;
+  backdrop-filter: blur(12px);
 }
 
 .screen-state p {
   margin: 0;
-  font-size: 18px;
-  color: #e2e8f0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
 }
 
 .screen-state span {
+  max-width: 420px;
   font-size: 13px;
+  line-height: 1.6;
 }
 
 .state-icon {
-  font-size: 40px;
-  opacity: 0.6;
+  display: grid;
+  width: 58px;
+  height: 58px;
+  place-items: center;
+  border-radius: 20px;
+  background: var(--coral-soft);
+  font-size: 27px;
 }
 
 .spinner {
-  width: 28px;
-  height: 28px;
-  border: 3px solid rgba(79, 195, 247, 0.2);
-  border-top-color: #4fc3f7;
+  width: 30px;
+  height: 30px;
+  border: 3px solid rgba(255, 107, 74, 0.18);
+  border-top-color: var(--coral);
   border-radius: 50%;
   animation: spin 0.9s linear infinite;
 }
@@ -333,6 +404,17 @@ usePolling(loadConfig, 60000);
 @keyframes spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 900px) {
+  .display-layout {
+    padding: 14px;
+  }
+
+  .brand-tagline,
+  .device-chip {
+    display: none;
   }
 }
 </style>

@@ -53,11 +53,13 @@ function zoneStyle(zone) {
   display: grid;
   gap: 4px;
   width: 100%;
-  padding: 6px;
+  padding: 7px;
   overflow: hidden;
-  background: #070b14;
-  border: 1px solid #1e293b;
-  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  border-radius: var(--radius-sm);
+  background:
+    radial-gradient(180px 140px at 15% 8%, rgba(255, 255, 255, 0.7), transparent 70%),
+    #f2ebe1;
 }
 
 .preview-zone {
@@ -68,27 +70,27 @@ function zoneStyle(zone) {
   justify-content: flex-end;
   min-width: 0;
   min-height: 0;
-  padding: 5px 6px;
+  padding: 6px 7px;
   overflow: hidden;
-  border-radius: 4px;
-  border: 1px solid rgba(148, 163, 184, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 7px;
 }
 
 .preview-zone.media {
-  background: linear-gradient(135deg, rgba(37, 99, 235, 0.55), rgba(15, 23, 42, 0.9));
+  background: linear-gradient(135deg, #b8dcff 0%, #dcecff 100%);
 }
 
 .preview-zone.service {
-  background: linear-gradient(135deg, rgba(8, 145, 178, 0.5), rgba(15, 23, 42, 0.9));
+  background: linear-gradient(135deg, #bff1e2 0%, #ddfaf0 100%);
 }
 
 .zone-key {
   max-width: 100%;
   overflow: hidden;
-  color: #f8fafc;
+  color: var(--ink);
   font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-weight: 750;
+  letter-spacing: 0.02em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -96,8 +98,8 @@ function zoneStyle(zone) {
 .zone-name {
   max-width: 100%;
   overflow: hidden;
-  color: #cbd5e1;
-  font-size: 10px;
+  color: var(--muted-strong);
+  font-size: 9px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -105,7 +107,7 @@ function zoneStyle(zone) {
 .compact {
   padding: 4px;
   gap: 2px;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
 }
 
 .compact .preview-zone {
@@ -121,7 +123,7 @@ function zoneStyle(zone) {
   grid-column: 1 / -1;
   grid-row: 1 / -1;
   place-items: center;
-  color: #64748b;
-  font-size: 11px;
+  color: var(--muted);
+  font-size: 10px;
 }
 </style>
